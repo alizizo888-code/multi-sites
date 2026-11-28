@@ -18,12 +18,15 @@ import webbrowser
 import threading
 import time
 import urllib.parse
+import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 # المشروع = نفس فولدر السكربت
 # SERVER_MODE=1 على الـ VPS: البيانات في DATA_DIR والبروفايلات في كروم السيرفر
 SERVER_MODE = os.environ.get("SERVER_MODE") == "1"
 PROFILES_URL = os.environ.get("PROFILES_URL", "https://profiles.vps.oxygen11.com")
+LAUNCHER_URL = os.environ.get("LAUNCHER_URL", "")
+LAUNCHER_TOKEN = os.environ.get("LAUNCHER_TOKEN", "")
 PROJECT_ROOT = os.environ.get("DATA_DIR") or os.path.dirname(os.path.abspath(__file__))
 PROFILES_DIR = os.path.join(PROJECT_ROOT, "chrome_profiles")
 FILES_DIR = os.path.join(PROJECT_ROOT, "account_files")
@@ -218,6 +221,7 @@ textarea{width:100%;min-height:80px;font-family:monospace;resize:vertical}
       <option value="active">المفعلة ✔</option>
       <option value="pending">غير المفعلة ⏳</option>
     </select>
+    <button class="btn g" style="font-size:14px;padding:10px 18px" onclick="quickAdd('gmail')">📧 ➕ جيميل جديد</button>
     <button class="btn g" onclick="openEditor()">➕ إضافة حساب</button>
     <button class="btn d" onclick="exportData()">📥 تصدير نسخة</button>
     <button class="btn d" onclick="document.getElementById('imp').click()">📤 استيراد نسخة</button>
@@ -414,8 +418,9 @@ async function openSvc(id, url){
   if(a && !a.is_active){ a.is_active = true; await persist(); }
   const r = await api("/api/open-service", {id, url});
   if(r.status === "remote"){
-    try{ await navigator.clipboard.writeText(r.target || ""); }catch(_){}
-    toast(`افتح بروفايل «${r.profile}» في كروم السيرفر — اللينك اتنسخ، الصقه في البروفايل`);
+    if(r.launched){ toast("✔ اتفتح كروم الحساب ده لوحده في شاشة السيرفر"); }
+    else { try{ await navigator.clipboard.writeText(r.target || ""); }catch(_){}
+      toast("⚠️ ما قدرتش أفتح كروم الحساب أوتوماتيك — اللينك اتنسخ"); }
     window.open(r.open, "oxy_profiles");
   }
 }
@@ -423,6 +428,20 @@ function toast(t){ const d=document.createElement("div"); d.textContent=t;
   d.style.cssText="position:fixed;bottom:20px;left:20px;background:#7c3aed;color:#fff;padding:12px 16px;border-radius:8px;z-index:99;font-size:13px;max-width:420px";
   document.body.appendChild(d); setTimeout(()=>d.remove(),6000); }
 function openFolder(id){ api("/api/open-folder", {id}); }
+
+/* ---------- إضافة سريعة: حساب جديد = كروم منفصل جديد ---------- */
+async function quickAdd(plat){
+  const login = (prompt("اكتب الجيميل الجديد (أو أي اسم مميز للحساب):") || "").trim();
+  if(!login) return;
+  const id = (plat + "_" + login).replace(/[^a-zA-Z0-9]/g, "_");
+  if(!all.find(a => a.id === id)){
+    all.push({id, platform: plat, login, email: login.includes("@") ? login : "", label:"", password:"", recovery:"", phone:"",
+              codes:[], notes:"", fields:[], files:[], is_active:false, proxy:""});
+    await persist();
+  }
+  const signin = plat === "gmail" ? "https://accounts.google.com/signin?hl=ar" + (login.includes("@") ? "&Email=" + encodeURIComponent(login) : "") : "";
+  openSvc(id, signin);
+}
 
 /* ---------- الإضافة الجماعية ---------- */
 function bulkSave(){
@@ -688,8 +707,17 @@ class Handler(SimpleHTTPRequestHandler):
                     "other": "about:blank",
                 }.get(plat, "https://myaccount.google.com/?hl=ar")
             if SERVER_MODE:
-                return self._json({"status": "remote", "open": PROFILES_URL, "target": target_url,
-                                   "profile": next((a.get("chrome_profile") or a.get("login") for a in data if a["id"] == acc_id), "")})
+                prof = next((a.get("chrome_profile") or a["id"] for a in data if a["id"] == acc_id), acc_id)
+                launched = False
+                if LAUNCHER_URL:
+                    try:
+                        q = urllib.parse.urlencode({"id": prof, "url": target_url, "token": LAUNCHER_TOKEN})
+                        with urllib.request.urlopen(LAUNCHER_URL + "/open?" + q, timeout=10) as r:
+                            launched = json.loads(r.read()).get("status") == "ok"
+                    except Exception as e:
+                        print("launcher error:", e, flush=True)
+                return self._json({"status": "remote", "launched": launched, "open": PROFILES_URL,
+                                   "target": target_url, "profile": prof})
             # نفس اسم البروفايل القديم علشان الجلسات القديمة تفضل شغالة
             p_dir = os.path.join(PROFILES_DIR, f"prof_{safe_id(acc_id)}")
             setup_arabic_profile(p_dir)
