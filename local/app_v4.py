@@ -21,7 +21,10 @@ import urllib.parse
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 # المشروع = نفس فولدر السكربت
-PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+# SERVER_MODE=1 على الـ VPS: البيانات في DATA_DIR والبروفايلات في كروم السيرفر
+SERVER_MODE = os.environ.get("SERVER_MODE") == "1"
+PROFILES_URL = os.environ.get("PROFILES_URL", "https://profiles.vps.oxygen11.com")
+PROJECT_ROOT = os.environ.get("DATA_DIR") or os.path.dirname(os.path.abspath(__file__))
 PROFILES_DIR = os.path.join(PROJECT_ROOT, "chrome_profiles")
 FILES_DIR = os.path.join(PROJECT_ROOT, "account_files")
 DATA_FILE = os.path.join(PROJECT_ROOT, "accounts_permanent.json")
@@ -68,6 +71,7 @@ def normalize(acc):
     acc.setdefault("files", [])         # أسماء الملفات المرفقة
     acc.setdefault("is_active", False)
     acc.setdefault("proxy", "")
+    acc.setdefault("chrome_profile", "")   # اسم البروفايل في كروم السيرفر
     if not acc.get("id"):
         acc["id"] = safe_id(acc["platform"] + "_" + acc["login"])
     return acc
@@ -250,6 +254,7 @@ my_tiktok_user  Pass789"></textarea>
       <input id="f_recovery" placeholder="إيميل الاسترداد" dir="ltr">
       <input id="f_phone" placeholder="رقم الموبايل المربوط" dir="ltr">
       <input id="f_proxy" placeholder="بروكسي (اختياري) http://ip:port" dir="ltr">
+      <input id="f_chrome_profile" placeholder="اسم البروفايل في كروم السيرفر">
     </div>
     <div style="margin-top:8px">
       <input id="f_codes" placeholder="أكواد الأمان (افصل بمسافة أو فاصلة)" dir="ltr" style="width:100%">
@@ -407,8 +412,16 @@ function clearProxy(id){ const a = all.find(x => x.id === id); if(a){ a.proxy = 
 async function openSvc(id, url){
   const a = all.find(x => x.id === id);
   if(a && !a.is_active){ a.is_active = true; await persist(); }
-  api("/api/open-service", {id, url});
+  const r = await api("/api/open-service", {id, url});
+  if(r.status === "remote"){
+    try{ await navigator.clipboard.writeText(r.target || ""); }catch(_){}
+    toast(`افتح بروفايل «${r.profile}» في كروم السيرفر — اللينك اتنسخ، الصقه في البروفايل`);
+    window.open(r.open, "oxy_profiles");
+  }
 }
+function toast(t){ const d=document.createElement("div"); d.textContent=t;
+  d.style.cssText="position:fixed;bottom:20px;left:20px;background:#7c3aed;color:#fff;padding:12px 16px;border-radius:8px;z-index:99;font-size:13px;max-width:420px";
+  document.body.appendChild(d); setTimeout(()=>d.remove(),6000); }
 function openFolder(id){ api("/api/open-folder", {id}); }
 
 /* ---------- الإضافة الجماعية ---------- */
@@ -456,7 +469,7 @@ function openEditor(id){
   editId = id || null;
   const a = id ? all.find(x => x.id === id) : {platform: curTab !== "all" ? curTab : "gmail"};
   document.getElementById("mTitle").innerText = id ? "تعديل حساب" : "إضافة حساب";
-  ["platform","label","login","password","recovery","phone","proxy","notes"].forEach(k => document.getElementById("f_"+k).value = a[k] || "");
+  ["platform","label","login","password","recovery","phone","proxy","notes","chrome_profile"].forEach(k => document.getElementById("f_"+k).value = a[k] || "");
   document.getElementById("f_codes").value = (a.codes || []).join(" , ");
   document.getElementById("f_fields").innerHTML = "";
   (a.fields || []).forEach(f => addFieldRow(f.k, f.v));
@@ -472,7 +485,7 @@ function saveEditor(){
   const codes = g("codes").split(/[,\n]+/).map(s => s.trim()).filter(Boolean);
   const base = editId ? all.find(x => x.id === editId) : {id: (plat + "_" + login).replace(/[^a-zA-Z0-9]/g,"_") + "_" + Date.now().toString(36), files:[], is_active:false};
   Object.assign(base, {platform: plat, label: g("label"), login, email: login.includes("@") ? login : "",
-    password: g("password"), recovery: g("recovery"), phone: g("phone"), proxy: g("proxy"), notes: document.getElementById("f_notes").value, codes, fields});
+    password: g("password"), recovery: g("recovery"), phone: g("phone"), proxy: g("proxy"), chrome_profile: g("chrome_profile"), notes: document.getElementById("f_notes").value, codes, fields});
   if(!editId) all.push(base);
   closeEditor(); persist();
 }
@@ -638,6 +651,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json({"status": "ok"})
 
         if url.path == "/api/open-folder":
+            if SERVER_MODE:
+                return self._json({"status": "server"})
             d = account_dir(payload.get("id", ""))
             os.makedirs(d, exist_ok=True)
             if platform.system() == "Windows":
@@ -672,6 +687,9 @@ class Handler(SimpleHTTPRequestHandler):
                     "instagram": "https://www.instagram.com/",
                     "other": "about:blank",
                 }.get(plat, "https://myaccount.google.com/?hl=ar")
+            if SERVER_MODE:
+                return self._json({"status": "remote", "open": PROFILES_URL, "target": target_url,
+                                   "profile": next((a.get("chrome_profile") or a.get("login") for a in data if a["id"] == acc_id), "")})
             # نفس اسم البروفايل القديم علشان الجلسات القديمة تفضل شغالة
             p_dir = os.path.join(PROFILES_DIR, f"prof_{safe_id(acc_id)}")
             setup_arabic_profile(p_dir)
@@ -689,7 +707,8 @@ class Handler(SimpleHTTPRequestHandler):
         self._json({"error": "unknown"}, 404)
 
 
-PORT = 9999
+PORT = int(os.environ.get("PORT", "9999"))
+HOST = "0.0.0.0" if SERVER_MODE else "127.0.0.1"
 
 
 def start_browser():
@@ -699,5 +718,6 @@ def start_browser():
 
 if __name__ == "__main__":
     print(f"النظام شغال على http://127.0.0.1:{PORT}  —  الفولدر: {PROJECT_ROOT}")
-    threading.Thread(target=start_browser, daemon=True).start()
-    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    if not SERVER_MODE:
+        threading.Thread(target=start_browser, daemon=True).start()
+    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
