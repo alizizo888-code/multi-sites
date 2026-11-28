@@ -1,9 +1,10 @@
+# Deployed on Hostinger VPS from this file's raw URL.
+# Env (set on Hostinger, never in repo): BASIC_AUTH_USERS='ali:<apr1 hash>'  LAUNCHER_TOKEN=<random>
 services:
   chromium:
     image: lscr.io/linuxserver/chromium:latest
     restart: always
-    security_opt:
-      - seccomp:unconfined
+    security_opt: [seccomp:unconfined]
     environment:
       - PUID=1000
       - PGID=1000
@@ -11,19 +12,15 @@ services:
       - LC_ALL=ar_SA.UTF-8
       - TITLE=Oxygen Profiles
       - LAUNCHER_TOKEN=${LAUNCHER_TOKEN}
-      - CHROME_CLI=--lang=ar --no-first-run --no-default-browser-check --profile-directory=Default https://www.google.com
+      - CHROME_CLI=--lang=ar --no-first-run --no-default-browser-check https://www.google.com
     volumes:
       - chromium_config:/config
     configs:
       - source: launcher_svc
         target: /custom-services.d/launcher
         mode: 0755
-      - source: launcher_py
-        target: /launcher.py
       - source: chrome_policy
         target: /etc/chromium/policies/managed/oxygen.json
-      - source: chrome_policy
-        target: /etc/opt/chrome/policies/managed/oxygen.json
     shm_size: "1gb"
     mem_limit: 2500m
     labels:
@@ -31,31 +28,24 @@ services:
       - traefik.docker.network=n8n_default
       - traefik.http.routers.profiles.rule=Host(`profiles.vps.oxygen11.com`)
       - traefik.http.routers.profiles.entrypoints=web,websecure
-      - traefik.http.routers.profiles.tls=true
       - traefik.http.routers.profiles.tls.certresolver=mytlschallenge
       - traefik.http.routers.profiles.middlewares=profiles-auth
       - traefik.http.middlewares.profiles-auth.basicauth.users=${BASIC_AUTH_USERS}
       - traefik.http.services.profiles.loadbalancer.server.port=3000
     networks: [edge]
-    logging:
-      driver: json-file
-      options: { max-size: "10m", max-file: "3" }
   accounts:
     image: python:3.12-slim
     restart: always
-    command: ["python", "-u", "/runner.py"]
+    command: ["sh", "-c", "python -c \"$$F\" https://raw.githubusercontent.com/alizizo888-code/multi-sites/main/server/runner.py /runner.py && exec python -u /runner.py"]
     environment:
+      - F=import urllib.request,sys;open(sys.argv[2],'wb').write(urllib.request.urlopen(sys.argv[1]).read())
       - SERVER_MODE=1
       - DATA_DIR=/data
       - PORT=8000
       - PROFILES_URL=https://profiles.vps.oxygen11.com
       - LAUNCHER_URL=http://chromium:8090
       - LAUNCHER_TOKEN=${LAUNCHER_TOKEN}
-      - CODE_URL=https://raw.githubusercontent.com/alizizo888-code/multi-sites/main/local/app_v4.py
       - TZ=Asia/Riyadh
-    configs:
-      - source: runner
-        target: /runner.py
     volumes:
       - accounts_data:/data
     mem_limit: 200m
@@ -64,7 +54,6 @@ services:
       - traefik.docker.network=n8n_default
       - traefik.http.routers.accounts.rule=Host(`accounts.vps.oxygen11.com`)
       - traefik.http.routers.accounts.entrypoints=web,websecure
-      - traefik.http.routers.accounts.tls=true
       - traefik.http.routers.accounts.tls.certresolver=mytlschallenge
       - traefik.http.routers.accounts.middlewares=profiles-auth
       - traefik.http.services.accounts.loadbalancer.server.port=8000
@@ -72,17 +61,15 @@ services:
   dash:
     image: python:3.12-slim
     restart: always
-    command: ["python", "-u", "/dash.py"]
-    configs:
-      - source: dash
-        target: /dash.py
+    command: ["sh", "-c", "python -c \"$$F\" https://raw.githubusercontent.com/alizizo888-code/multi-sites/main/server/runner_dash.py /dash.py && exec python -u /dash.py"]
+    environment:
+      - F=import urllib.request,sys;open(sys.argv[2],'wb').write(urllib.request.urlopen(sys.argv[1]).read())
     mem_limit: 80m
     labels:
       - traefik.enable=true
       - traefik.docker.network=n8n_default
       - traefik.http.routers.dash.rule=Host(`panel.vps.oxygen11.com`)
       - traefik.http.routers.dash.entrypoints=web,websecure
-      - traefik.http.routers.dash.tls=true
       - traefik.http.routers.dash.tls.certresolver=mytlschallenge
       - traefik.http.routers.dash.middlewares=profiles-auth
       - traefik.http.services.dash.loadbalancer.server.port=8000
@@ -93,109 +80,10 @@ volumes:
 networks:
   edge: { external: true, name: n8n_default }
 configs:
-  runner:
-    content: |
-      # يسحب app_v4.py من GitHub كل دقيقة ويعيد تشغيل اللوحة لو اتغير
-      import os, sys, time, subprocess, urllib.request, hashlib
-      URL = os.environ.get("CODE_URL", "https://raw.githubusercontent.com/alizizo888-code/multi-sites/main/local/app_v4.py")
-      DST = "/app/app.py"
-      def fetch():
-          try:
-              with urllib.request.urlopen(URL + "?t=%d" % time.time(), timeout=30) as r:
-                  return r.read()
-          except Exception as e:
-              print("fetch error:", e, flush=True); return None
-      proc, cur = None, None
-      while True:
-          data = fetch()
-          if data and b"HTML_CONTENT" in data:
-              h = hashlib.sha256(data).hexdigest()
-              if h != cur:
-                  os.makedirs("/app", exist_ok=True)
-                  open(DST, "wb").write(data)
-                  if proc: proc.terminate(); proc.wait(10)
-                  proc = subprocess.Popen([sys.executable, "-u", DST]); cur = h
-                  print("started version", h[:8], flush=True)
-          if proc and proc.poll() is not None:
-              proc = subprocess.Popen([sys.executable, "-u", DST]); print("restarted after crash", flush=True)
-          time.sleep(60)
-      
-  dash:
-    content: |
-      # serves dashboard/index.html from GitHub (refreshed every minute)
-      import time, threading, urllib.request
-      from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-      URL = "https://raw.githubusercontent.com/alizizo888-code/multi-sites/main/dashboard/index.html"
-      page = [b"loading..."]
-      def loop():
-          while True:
-              try:
-                  with urllib.request.urlopen(URL + "?t=%d" % time.time(), timeout=30) as r: page[0] = r.read()
-              except Exception as e: print("fetch error", e, flush=True)
-              time.sleep(60)
-      class H(BaseHTTPRequestHandler):
-          def log_message(self, *a): pass
-          def do_GET(self):
-              self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.end_headers(); self.wfile.write(page[0])
-      threading.Thread(target=loop, daemon=True).start()
-      ThreadingHTTPServer(("0.0.0.0", 8000), H).serve_forever()
-  chrome_policy:
-    content: |
-      {
-        "HomepageLocation": "https://www.google.com",
-        "HomepageIsNewTabPage": false,
-        "ShowHomeButton": true,
-        "RestoreOnStartup": 4,
-        "RestoreOnStartupURLs": ["https://www.google.com"],
-        "NewTabPageLocation": "https://www.google.com"
-      }
   launcher_svc:
     content: |
       #!/usr/bin/with-contenv bash
-      exec s6-setuidgid abc python3 /launcher.py
-  launcher_py:
-    content: |
-      # يفتح كروم منفصل لكل حساب داخل حاوية الكروم (user-data-dir خاص بكل حساب)
-      import os, re, json, shutil, subprocess, urllib.parse
-      from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-      TOKEN = os.environ.get("LAUNCHER_TOKEN", "")
-      BASE = "/config/profiles"
-      os.makedirs(BASE, exist_ok=True)
-      def chrome_bin():
-          for b in ("wrapped-chromium", "chromium", "chromium-browser"):
-              p = shutil.which(b)
-              if p: return p
-          return "chromium"
-      def env():
-          e = dict(os.environ)
-          e.setdefault("HOME", "/config")
-          e.setdefault("XDG_RUNTIME_DIR", "/config/.XDG")
-          if os.path.exists("/config/.XDG/wayland-0"): e["WAYLAND_DISPLAY"] = "wayland-0"
-          return e
-      class H(BaseHTTPRequestHandler):
-          def log_message(self, *a): pass
-          def _j(self, code, obj):
-              b = json.dumps(obj).encode(); self.send_response(code)
-              self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(b)
-          def do_GET(self):
-              u = urllib.parse.urlparse(self.path); q = urllib.parse.parse_qs(u.query)
-              if TOKEN and q.get("token", [""])[0] != TOKEN: return self._j(403, {"error": "token"})
-              if u.path == "/profiles":
-                  return self._j(200, sorted(os.listdir(BASE)))
-              if u.path == "/open":
-                  pid = re.sub(r"[^A-Za-z0-9_.@-]", "_", q.get("id", ["default"])[0])[:80]
-                  url = q.get("url", ["https://www.google.com"])[0] or "https://www.google.com"
-                  if not url.startswith(("http://", "https://")): url = "https://www.google.com"
-                  d = os.path.join(BASE, pid)
-                  cmd = [chrome_bin(), f"--user-data-dir={d}", "--no-first-run", "--no-default-browser-check",
-                         "--lang=ar", "--new-window", url]
-                  try:
-                      subprocess.Popen(cmd, env=env(), stdout=subprocess.DEVNULL, stderr=open("/config/launcher.log", "a"))
-                      print("open", pid, url, flush=True)
-                      return self._j(200, {"status": "ok", "profile": pid})
-                  except Exception as e:
-                      return self._j(500, {"error": str(e)})
-              self._j(404, {"error": "not found"})
-      print("launcher on :8090 using", chrome_bin(), flush=True)
-      ThreadingHTTPServer(("0.0.0.0", 8090), H).serve_forever()
-      
+      python3 -c "import urllib.request;open('/tmp/launcher.py','wb').write(urllib.request.urlopen('https://raw.githubusercontent.com/alizizo888-code/multi-sites/main/server/launcher.py').read())"
+      exec s6-setuidgid abc python3 /tmp/launcher.py
+  chrome_policy:
+    content: '{"HomepageLocation":"https://www.google.com","HomepageIsNewTabPage":false,"ShowHomeButton":true,"RestoreOnStartup":4,"RestoreOnStartupURLs":["https://www.google.com"],"NewTabPageLocation":"https://www.google.com"}'
