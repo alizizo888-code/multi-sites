@@ -1,0 +1,29 @@
+services:
+  manager:
+    image: cloakhq/cloakbrowser-manager:latest
+    restart: always
+    environment:
+      - AUTH_TOKEN=${AUTH_TOKEN}
+      - TZ=Asia/Riyadh
+    volumes:
+      - cloak_profiles:/data
+    shm_size: "1gb"
+    mem_limit: 2500m
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=n8n_default
+      - traefik.http.routers.profiles.rule=Host(`profiles.vps.oxygen11.com`)
+      - traefik.http.routers.profiles.entrypoints=web,websecure
+      - traefik.http.routers.profiles.tls=true
+      - traefik.http.routers.profiles.tls.certresolver=mytlschallenge
+      - traefik.http.routers.profiles.middlewares=profiles-auth
+      - traefik.http.middlewares.profiles-auth.basicauth.users=ali:${BASIC_AUTH_HASH}
+      - traefik.http.services.profiles.loadbalancer.server.port=8080
+    networks: [edge]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+volumes:
+  cloak_profiles:
+networks:
+  edge: { external: true, name: n8n_default }
