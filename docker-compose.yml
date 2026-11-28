@@ -10,9 +10,14 @@ services:
       - TZ=Asia/Riyadh
       - LC_ALL=ar_SA.UTF-8
       - TITLE=Oxygen Profiles
-      - CHROME_CLI=--lang=ar --no-first-run --no-default-browser-check --profile-directory=Default
+      - CHROME_CLI=--lang=ar --no-first-run --no-default-browser-check --profile-directory=Default https://www.google.com
     volumes:
       - chromium_config:/config
+    configs:
+      - source: chrome_policy
+        target: /etc/chromium/policies/managed/oxygen.json
+      - source: chrome_policy
+        target: /etc/opt/chrome/policies/managed/oxygen.json
     shm_size: "1gb"
     mem_limit: 2500m
     labels:
@@ -126,3 +131,13 @@ configs:
               self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.end_headers(); self.wfile.write(page[0])
       threading.Thread(target=loop, daemon=True).start()
       ThreadingHTTPServer(("0.0.0.0", 8000), H).serve_forever()
+  chrome_policy:
+    content: |
+      {
+        "HomepageLocation": "https://www.google.com",
+        "HomepageIsNewTabPage": false,
+        "ShowHomeButton": true,
+        "RestoreOnStartup": 4,
+        "RestoreOnStartupURLs": ["https://www.google.com"],
+        "NewTabPageLocation": "https://www.google.com"
+      }
