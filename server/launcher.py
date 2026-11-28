@@ -3,6 +3,8 @@ import os, re, json, shutil, subprocess, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 TOKEN = os.environ.get("LAUNCHER_TOKEN", "")
 BASE = "/config/profiles"
+MAX_OPEN = int(os.environ.get("MAX_OPEN", "1"))   # كروم واحد بس في المرة — علشان السيرفر ما يهنجش
+RUNNING = []   # [(profile, Popen)]
 os.makedirs(BASE, exist_ok=True)
 def chrome_bin():
     for b in ("wrapped-chromium", "chromium", "chromium-browser"):
@@ -30,10 +32,19 @@ class H(BaseHTTPRequestHandler):
             url = q.get("url", ["https://www.google.com"])[0] or "https://www.google.com"
             if not url.startswith(("http://", "https://")): url = "https://www.google.com"
             d = os.path.join(BASE, pid)
+            # اقفل الأقدم لو وصلنا للحد (ونفس الحساب لو مفتوح يتقفل ويتفتح من جديد)
+            RUNNING[:] = [(n, p) for n, p in RUNNING if p.poll() is None]
+            for n, p in list(RUNNING):
+                if n == pid or len(RUNNING) >= MAX_OPEN:
+                    p.terminate()
+                    try: p.wait(8)
+                    except Exception: p.kill()
+                    RUNNING.remove((n, p))
             cmd = [chrome_bin(), f"--user-data-dir={d}", "--no-first-run", "--no-default-browser-check",
                    "--lang=ar", "--new-window", url]
             try:
-                subprocess.Popen(cmd, env=env(), stdout=subprocess.DEVNULL, stderr=open("/config/launcher.log", "a"))
+                proc = subprocess.Popen(cmd, env=env(), stdout=subprocess.DEVNULL, stderr=open("/config/launcher.log", "a"))
+                RUNNING.append((pid, proc))
                 print("open", pid, url, flush=True)
                 return self._j(200, {"status": "ok", "profile": pid})
             except Exception as e:

@@ -36,6 +36,37 @@ for d in (PROFILES_DIR, FILES_DIR):
 
 LOCK = threading.Lock()
 
+# مزامنة الكمبيوتر مع السيرفر: ملف sync_config.json جنب البرنامج (مش بيترفع على GitHub)
+SYNC_FILE = os.path.join(PROJECT_ROOT, "sync_config.json")
+SYNC_STATUS = {"last": "", "error": "", "enabled": False}
+
+
+def sync_cfg():
+    try:
+        with open(SYNC_FILE, "r", encoding="utf-8") as f:
+            c = json.load(f)
+        if c.get("url") and c.get("user") and c.get("password"):
+            return c
+    except Exception:
+        pass
+    return None
+
+
+def now_iso():
+    return time.strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def merge_lists(a, b):
+    """دمج قائمتين حسب id — الأحدث updated_at يكسب (والحذف بيتسجل deleted)."""
+    out = {}
+    for acc in list(a) + list(b):
+        if not isinstance(acc, dict) or not acc.get("id"):
+            continue
+        cur = out.get(acc["id"])
+        if cur is None or (acc.get("updated_at") or "") > (cur.get("updated_at") or ""):
+            out[acc["id"]] = acc
+    return list(out.values())
+
 DEFAULT_PROXY_POOL = [
     "http://185.199.229.156:7492",
     "http://198.23.239.134:6540",
@@ -61,6 +92,8 @@ def safe_name(name):
 def normalize(acc):
     """يحول السجل القديم (gmail فقط) للشكل الجديد ويكمّل الحقول الناقصة."""
     acc = dict(acc)
+    if acc.get("deleted"):
+        return {"id": acc.get("id", ""), "deleted": True, "updated_at": acc.get("updated_at", "")}
     acc.setdefault("platform", "gmail")
     acc.setdefault("login", acc.get("email", ""))
     acc.setdefault("email", acc.get("login", "") if "@" in acc.get("login", "") else "")
@@ -547,6 +580,14 @@ window.onload = () => {
   document.getElementById("bulkPlat").innerHTML = opts;
   document.getElementById("f_platform").innerHTML = opts;
   load();
+  setInterval(async () => {
+    if(document.getElementById("modal").classList.contains("show")) return;
+    try{ const st = await api("/api/sync-status");
+      const b = document.getElementById("syncB");
+      if(b) b.innerHTML = st.enabled ? (st.error ? "⚠️ مزامنة: " + esc(st.error.slice(0,60)) : "🔄 متزامن مع السيرفر " + esc((st.last||"").slice(11,16))) : "";
+    }catch(_){}
+    load();
+  }, 60000);
 };
 </script>
 </body>
@@ -580,7 +621,12 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.write(data)
         elif path in ("/api/accounts", "/api/get-disk"):
             with LOCK:
+                self._json([a for a in load_data() if not a.get("deleted")])
+        elif path == "/api/raw":
+            with LOCK:
                 self._json(load_data())
+        elif path == "/api/sync-status":
+            self._json(SYNC_STATUS)
         elif path.startswith("/files/"):
             parts = path.split("/")
             if len(parts) != 4:
@@ -645,13 +691,38 @@ class Handler(SimpleHTTPRequestHandler):
             if not isinstance(payload, list):
                 return self._json({"error": "list expected"}, 400)
             with LOCK:
-                save_data([normalize(a) for a in payload if isinstance(a, dict)])
+                old = {a["id"]: a for a in load_data()}
+                incoming = []
+                for a in payload:
+                    if not isinstance(a, dict):
+                        continue
+                    a = normalize(a)
+                    prev = old.pop(a["id"], None)
+                    strip = lambda x: {k: v for k, v in (x or {}).items() if k != "updated_at"}
+                    if prev is None or strip(prev) != strip(a):
+                        a["updated_at"] = now_iso()
+                    incoming.append(a)
+                # اللي اتشال من القائمة = اتحذف (نسجله علشان المزامنة)
+                for gone in old.values():
+                    if not gone.get("deleted"):
+                        incoming.append({"id": gone["id"], "deleted": True, "updated_at": now_iso()})
+                    else:
+                        incoming.append(gone)
+                save_data(incoming)
+            return self._json({"status": "ok"})
+
+        if url.path == "/api/sync-push":
+            if not isinstance(payload, list):
+                return self._json({"error": "list expected"}, 400)
+            with LOCK:
+                save_data([normalize(a) for a in merge_lists(load_data(), payload)])
             return self._json({"status": "ok"})
 
         if url.path == "/api/delete-account":
             acc_id = payload.get("id", "")
             with LOCK:
-                save_data([a for a in load_data() if a["id"] != acc_id])
+                save_data([a if a["id"] != acc_id else {"id": acc_id, "deleted": True, "updated_at": now_iso()}
+                           for a in load_data()])
             shutil.rmtree(account_dir(acc_id), ignore_errors=True)
             return self._json({"status": "ok"})
 
@@ -735,6 +806,56 @@ class Handler(SimpleHTTPRequestHandler):
         self._json({"error": "unknown"}, 404)
 
 
+def _remote(cfg, path, body=None, raw=None, ctype="application/json"):
+    url = cfg["url"].rstrip("/") + path
+    data = raw if raw is not None else (json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None)
+    req = urllib.request.Request(url, data=data, method="POST" if data is not None else "GET")
+    tok = base64.b64encode(f'{cfg["user"]}:{cfg["password"]}'.encode()).decode()
+    req.add_header("Authorization", "Basic " + tok)
+    if data is not None:
+        req.add_header("Content-Type", ctype)
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return r.read()
+
+
+def sync_once():
+    cfg = sync_cfg()
+    SYNC_STATUS["enabled"] = bool(cfg)
+    if not cfg:
+        return
+    remote = json.loads(_remote(cfg, "/api/raw"))
+    with LOCK:
+        local = load_data()
+        merged = [normalize(a) for a in merge_lists(local, remote)]
+        save_data(merged)
+    # ابعت الدمج للسيرفر (السيرفر بيحتفظ بالـ updated_at لو مفيش تغيير)
+    _remote(cfg, "/api/sync-push", merged)
+    # ارفع الملفات اللي على الكمبيوتر ومش على السيرفر
+    rmap = {a["id"]: set(a.get("files", [])) for a in remote if not a.get("deleted")}
+    for a in merged:
+        if a.get("deleted"):
+            continue
+        for name in a.get("files", []):
+            if name in rmap.get(a["id"], set()):
+                continue
+            fp = os.path.join(account_dir(a["id"]), name)
+            if os.path.isfile(fp):
+                with open(fp, "rb") as f:
+                    q = urllib.parse.urlencode({"id": a["id"], "name": name})
+                    _remote(cfg, "/api/upload?" + q, raw=f.read(), ctype="application/octet-stream")
+    SYNC_STATUS.update(last=now_iso(), error="")
+
+
+def sync_loop():
+    while True:
+        try:
+            sync_once()
+        except Exception as e:
+            SYNC_STATUS["error"] = str(e)[:200]
+            print("sync error:", e, flush=True)
+        time.sleep(60)
+
+
 PORT = int(os.environ.get("PORT", "9999"))
 HOST = "0.0.0.0" if SERVER_MODE else "127.0.0.1"
 
@@ -748,4 +869,5 @@ if __name__ == "__main__":
     print(f"النظام شغال على http://127.0.0.1:{PORT}  —  الفولدر: {PROJECT_ROOT}")
     if not SERVER_MODE:
         threading.Thread(target=start_browser, daemon=True).start()
+        threading.Thread(target=sync_loop, daemon=True).start()
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
