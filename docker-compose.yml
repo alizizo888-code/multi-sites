@@ -1,12 +1,18 @@
 services:
-  manager:
-    image: cloakhq/cloakbrowser-manager:latest
+  chromium:
+    image: lscr.io/linuxserver/chromium:latest
     restart: always
+    security_opt:
+      - seccomp:unconfined
     environment:
-      - AUTH_TOKEN=${AUTH_TOKEN}
+      - PUID=1000
+      - PGID=1000
       - TZ=Asia/Riyadh
+      - LC_ALL=ar_SA.UTF-8
+      - TITLE=Oxygen Profiles
+      - CHROME_CLI=--lang=ar --no-first-run --no-default-browser-check --profile-directory=Default
     volumes:
-      - cloak_profiles:/data
+      - chromium_config:/config
     shm_size: "1gb"
     mem_limit: 2500m
     labels:
@@ -17,13 +23,13 @@ services:
       - traefik.http.routers.profiles.tls=true
       - traefik.http.routers.profiles.tls.certresolver=mytlschallenge
       - traefik.http.routers.profiles.middlewares=profiles-auth
-      - traefik.http.middlewares.profiles-auth.basicauth.users=ali:${BASIC_AUTH_HASH}
-      - traefik.http.services.profiles.loadbalancer.server.port=8080
+      - traefik.http.middlewares.profiles-auth.basicauth.users=${BASIC_AUTH_USERS}
+      - traefik.http.services.profiles.loadbalancer.server.port=3000
     networks: [edge]
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
 volumes:
-  cloak_profiles:
+  chromium_config:
 networks:
   edge: { external: true, name: n8n_default }
