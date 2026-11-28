@@ -22,7 +22,9 @@ services:
       - source: chrome_policy
         target: /etc/chromium/policies/managed/oxygen.json
     shm_size: "1gb"
-    mem_limit: 2500m
+    mem_limit: 1200m
+    memswap_limit: 1200m
+    pids_limit: 400
     labels:
       - traefik.enable=true
       - traefik.docker.network=n8n_default
