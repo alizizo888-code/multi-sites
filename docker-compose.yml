@@ -1,5 +1,5 @@
 # Deployed on Hostinger VPS from this file's raw URL.
-# Env (set on Hostinger, never in repo): BASIC_AUTH_USERS='ali:<apr1 hash>'  LAUNCHER_TOKEN=<random>
+# Env (set on Hostinger, never in repo): BASIC_AUTH_USERS, LAUNCHER_TOKEN, GOOGLE_CLIENT_ID/SECRET, GEMINI_API_KEY, GROQ_API_KEY
 services:
   chromium:
     image: lscr.io/linuxserver/chromium:latest
@@ -47,10 +47,17 @@ services:
       - PROFILES_URL=https://profiles.vps.oxygen11.com
       - LAUNCHER_URL=http://chromium:8090
       - LAUNCHER_TOKEN=${LAUNCHER_TOKEN}
+      - PUBLIC_URL=https://accounts.vps.oxygen11.com
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - YT_DAILY_MAX=${YT_DAILY_MAX:-5}
+      - YT_GAP_MINUTES=${YT_GAP_MINUTES:-120}
       - TZ=Asia/Riyadh
     volumes:
       - accounts_data:/data
-    mem_limit: 200m
+    mem_limit: 300m
     labels:
       - traefik.enable=true
       - traefik.docker.network=n8n_default

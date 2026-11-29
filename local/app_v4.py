@@ -19,6 +19,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+import urllib.error
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 # المشروع = نفس فولدر السكربت
@@ -92,8 +93,6 @@ def safe_name(name):
 def normalize(acc):
     """يحول السجل القديم (gmail فقط) للشكل الجديد ويكمّل الحقول الناقصة."""
     acc = dict(acc)
-    if acc.get("deleted"):
-        return {"id": acc.get("id", ""), "deleted": True, "updated_at": acc.get("updated_at", "")}
     acc.setdefault("platform", "gmail")
     acc.setdefault("login", acc.get("email", ""))
     acc.setdefault("email", acc.get("login", "") if "@" in acc.get("login", "") else "")
@@ -131,12 +130,45 @@ def save_data(data):
     os.replace(tmp, DATA_FILE)
 
 
+# ---------- النسخ الاحتياطية: عند كل تشغيل + كل 6 ساعات، بنحتفظ بآخر 40 ----------
+BACKUP_DIR = os.path.join(PROJECT_ROOT, "backups")
+os.makedirs(BACKUP_DIR, exist_ok=True)
+
+
+def make_backup(tag="auto"):
+    if not os.path.exists(DATA_FILE):
+        return None
+    name = time.strftime("accounts_%Y-%m-%d_%H-%M-%S") + f"_{tag}.json"
+    shutil.copy2(DATA_FILE, os.path.join(BACKUP_DIR, name))
+    files = sorted(f for f in os.listdir(BACKUP_DIR) if f.endswith(".json") and "_0000_" not in f)
+    for old in files[:-40]:
+        try:
+            os.remove(os.path.join(BACKUP_DIR, old))
+        except Exception:
+            pass
+    return name
+
+
+def backup_loop():
+    while True:
+        time.sleep(6 * 3600)
+        try:
+            make_backup("6h")
+        except Exception as e:
+            print("backup error:", e, flush=True)
+
+
 # نسخة احتياطية مرة واحدة قبل أول تحويل
 if os.path.exists(DATA_FILE) and not os.path.exists(DATA_FILE + ".v3_backup"):
     shutil.copy2(DATA_FILE, DATA_FILE + ".v3_backup")
+# النسخة القديمة (قبل v4) تظهر في قائمة النسخ الاحتياطية علشان تقدر ترجع منها
+_v3 = DATA_FILE + ".v3_backup"
+if os.path.exists(_v3) and not os.path.exists(os.path.join(BACKUP_DIR, "accounts_0000_v3_original.json")):
+    shutil.copy2(_v3, os.path.join(BACKUP_DIR, "accounts_0000_v3_original.json"))
 if not os.path.exists(DATA_FILE):
     save_data([])
 else:
+    make_backup("start")
     save_data(load_data())
 
 
@@ -256,7 +288,10 @@ textarea{width:100%;min-height:80px;font-family:monospace;resize:vertical}
     </select>
     <button class="btn g" style="font-size:14px;padding:10px 18px" onclick="quickAdd('gmail')">📧 ➕ جيميل جديد</button>
     <button class="btn g" onclick="openEditor()">➕ إضافة حساب</button>
+    <button class="btn" style="background:#dc2626;font-size:14px;padding:10px 18px" onclick="openYT()">📺 مركز يوتيوب</button>
     <button class="btn d" onclick="exportData()">📥 تصدير نسخة</button>
+    <button class="btn d" onclick="showTrash()">♻️ المحذوفات</button>
+    <button class="btn d" onclick="showBackups()">🗄️ النسخ الاحتياطية</button>
     <button class="btn d" onclick="document.getElementById('imp').click()">📤 استيراد نسخة</button>
     <input type="file" id="imp" accept=".json" style="display:none" onchange="importFile(event)">
   </div>
@@ -314,6 +349,32 @@ my_tiktok_user  Pass789"></textarea>
 
 <input type="file" id="upl" multiple style="display:none" onchange="uploadFiles(event)">
 
+<!-- مركز يوتيوب -->
+<div class="modal" id="ytModal">
+  <div class="mbox" style="width:min(1000px,96vw)">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3 style="margin:0;color:#f87171">📺 مركز يوتيوب — نشر تلقائي (قناة واحدة في المرة)</h3>
+      <button class="btn d" onclick="document.getElementById('ytModal').classList.remove('show')">✕ قفل</button>
+    </div>
+    <div id="ytWarn"></div>
+    <div class="sec"><div class="sl"><span>1) القنوات المتربطة</span></div><div id="ytCh"></div></div>
+    <div class="sec">
+      <div class="sl"><span>2) أضف فيديوهات للطابور</span></div>
+      <div class="grid2">
+        <input id="ytTopic" placeholder="موضوع الفيديو (مثلاً: غسيل مكيف سبليت)">
+        <select id="ytCity"><option>مكة</option><option>جدة</option></select>
+        <select id="ytAcc"><option value="">توزيع تلقائي على القنوات</option></select>
+        <select id="ytPriv"><option value="public">عام Public</option><option value="unlisted">غير مدرج</option><option value="private">خاص</option></select>
+        <label style="font-size:12px"><input type="checkbox" id="ytShorts"> Shorts</label>
+      </div>
+      <div style="margin-top:8px"><input type="file" id="ytFiles" accept="video/*" multiple>
+        <button class="btn g" onclick="ytUpload()">⬆️ رفع للطابور</button> <span id="ytProg" style="font-size:12px;color:#94a3b8"></span></div>
+      <div class="hint">العنوان والوصف والهاشتاجات والتاجات بتتكتب أوتوماتيك وقت النشر. الموضوع بيساعد في دقتها.</div>
+    </div>
+    <div class="sec"><div class="sl"><span>3) الطابور والمنشور</span><span id="ytStat"></span></div><div id="ytQ"></div></div>
+  </div>
+</div>
+
 <script>
 const PLATS = {
   gmail:    {name:"Gmail",     ic:"📧", c:"#ea4335"},
@@ -322,12 +383,14 @@ const PLATS = {
   tiktok:   {name:"تيك توك",   ic:"🎵", c:"#111827"},
   whatsapp: {name:"واتساب",    ic:"💬", c:"#16a34a"},
   instagram:{name:"إنستجرام",  ic:"📸", c:"#c13584"},
+  youtube:  {name:"يوتيوب",    ic:"📺", c:"#dc2626"},
   other:    {name:"أخرى",      ic:"🔐", c:"#64748b"}
 };
 const SERVICES = {
   gmail: [["🔑 دخول","https://accounts.google.com/signin?hl=ar"],["📧 Gmail","https://mail.google.com/?hl=ar"],
           ["📊 إعلانات Google","https://ads.google.com/?hl=ar"],["📈 Search Console","https://search.google.com/search-console?hl=ar"],
-          ["📍 الخرائط","https://maps.google.com/?hl=ar"],["🏢 نشاطي التجاري","https://business.google.com/?hl=ar"]],
+          ["📍 الخرائط","https://maps.google.com/?hl=ar"],["🏢 نشاطي التجاري","https://business.google.com/?hl=ar"],
+          ["🎬 YouTube Studio","https://studio.youtube.com/"]],
   google: [["🔑 دخول","https://accounts.google.com/signin?hl=ar"],["👤 حسابي","https://myaccount.google.com/?hl=ar"],
           ["📊 إعلانات Google","https://ads.google.com/?hl=ar"],["📈 Search Console","https://search.google.com/search-console?hl=ar"],
           ["📍 الخرائط","https://maps.google.com/?hl=ar"],["🏢 نشاطي التجاري","https://business.google.com/?hl=ar"]],
@@ -337,6 +400,7 @@ const SERVICES = {
           ["🎬 Studio","https://www.tiktok.com/tiktokstudio"],["🛍️ Business Center","https://business.tiktok.com/"]],
   whatsapp:[["💬 واتساب ويب","https://web.whatsapp.com/"],["💼 WhatsApp Business","https://business.facebook.com/wa/manage/home/"]],
   instagram:[["🔑 دخول إنستجرام","https://www.instagram.com/accounts/login/"],["📊 الإحصائيات","https://www.instagram.com/accounts/insights/"]],
+  youtube:[["🎬 YouTube Studio","https://studio.youtube.com/"],["📺 القناة","https://www.youtube.com/"]],
   other:  []
 };
 
@@ -431,6 +495,7 @@ function render(){
         <button class="mini" onclick="clearProxy('${id}')">بدون بروكسي</button></span>
       </div>
       <div class="acts">
+        ${["gmail","google","youtube"].includes(a.platform) ? `<button class="btn" style="background:${a.google_connected?'#059669':'#dc2626'}" onclick="YT?connectGoogle('${id}'):api('/api/youtube').then(r=>{YT=r;connectGoogle('${id}')})">${a.google_connected ? "✅ يوتيوب متربط" + (a.yt_channel? ": "+esc(a.yt_channel):"") : "🔗 ربط يوتيوب"}</button>` : ""}
         <button class="btn p" onclick="openSvc('${id}','')">🌐 فتح بروفايل الحساب</button>
         <button class="btn d" onclick="openSvc('${id}','https://whoer.net/ar')">🕵️ فحص الـ IP</button>
       </div>`;
@@ -440,10 +505,22 @@ function render(){
 
 function toggle(id){ const a = all.find(x => x.id === id); if(a){ a.is_active = !a.is_active; persist(); } }
 function delAcc(id){
-  if(!confirm("حذف الحساب؟ (الملفات المرفقة هتتحذف كمان، البروفايل بيفضل)")) return;
+  if(!confirm("نقل الحساب لسلة المحذوفات؟")) return;
   api("/api/delete-account", {id}).then(load);
 }
-function wipeAll(){ if(confirm("مسح كل الحسابات نهائياً؟")){ all = []; persist(); } }
+function wipeAll(){ if(confirm("نقل كل الحسابات لسلة المحذوفات؟ (تقدر ترجعها من «المحذوفات»)")) api("/api/wipe", {}).then(load); }
+async function showTrash(){
+  const t = await api("/api/trash");
+  if(!t.length) return alert("سلة المحذوفات فاضية");
+  const pick = prompt("اكتب رقم الحساب اللي ترجّعه:\n" + t.map((a,i)=>(i+1)+") "+a.login+" ["+a.platform+"]").join("\n"));
+  const a = t[(+pick||0)-1]; if(a){ await api("/api/restore-account", {id:a.id}); load(); }
+}
+async function showBackups(){
+  const b = await api("/api/backups");
+  if(!b.length) return alert("لا توجد نسخ احتياطية بعد");
+  const pick = prompt("اكتب رقم النسخة اللي ترجع منها (الحسابات بتتدمج، مفيش حاجة بتتمسح):\n" + b.slice(0,20).map((n,i)=>(i+1)+") "+n).join("\n"));
+  const n = b[(+pick||0)-1]; if(n && confirm("استرجاع من " + n + "؟")){ await api("/api/backup-restore", {name:n}); load(); alert("تم الاسترجاع ✔"); }
+}
 async function rotateIP(id){ const r = await api("/api/rotate-ip", {id}); const a = all.find(x => x.id === id); if(a){ a.proxy = r.proxy; persist(); } }
 function clearProxy(id){ const a = all.find(x => x.id === id); if(a){ a.proxy = ""; persist(); } }
 async function openSvc(id, url){
@@ -474,6 +551,58 @@ async function quickAdd(plat){
   }
   const signin = plat === "gmail" ? "https://accounts.google.com/signin?hl=ar" + (login.includes("@") ? "&Email=" + encodeURIComponent(login) : "") : "";
   openSvc(id, signin);
+}
+
+/* ---------- يوتيوب ---------- */
+let YT = null;
+async function openYT(){ document.getElementById("ytModal").classList.add("show"); await ytRefresh(); }
+function ytBase(){ return (YT && !YT.server && YT.remote_url) ? YT.remote_url.replace(/\/$/, "") : ""; }
+function connectGoogle(id){
+  const base = ytBase();
+  if(YT && !YT.server && !base){ alert("الربط بيتم على السيرفر — افتح اللوحة الأونلاين"); return; }
+  window.open(base + "/oauth/start?id=" + encodeURIComponent(id), "_blank");
+}
+async function ytRefresh(){
+  YT = await api("/api/youtube");
+  const w = document.getElementById("ytWarn");
+  if(!YT.server){
+    w.innerHTML = `<div class="sec">النشر الأوتوماتيك شغال على السيرفر. <a style="color:#38bdf8" target="_blank" href="${esc(YT.remote_url||"https://accounts.vps.oxygen11.com")}">افتح مركز يوتيوب الأونلاين ↗</a></div>`;
+  } else if(!YT.ready){
+    w.innerHTML = `<div class="sec" style="border-color:#f59e0b">⚠️ ربط جوجل لسه مش متظبط على السيرفر.</div>`;
+  } else w.innerHTML = "";
+  const gm = all.filter(a => ["gmail","google","youtube"].includes(a.platform));
+  document.getElementById("ytCh").innerHTML = gm.length ? gm.map(a => {
+    const c = (YT.connected||{})[a.id];
+    return `<div class="row"><span>${c ? "✅" : "⚪"} <b>${esc(a.login)}</b> ${c ? "— 📺 " + esc(c.channel_title || "بدون قناة") + " ("+esc(c.videos||0)+" فيديو)" : ""}</span>
+      <span>${c ? `<button class="mini" onclick="api('/api/google-disconnect',{id:'${esc(a.id)}'}).then(ytRefresh)">فصل</button>` : ""}
+      <button class="mini" style="background:#dc2626;color:#fff" onclick="connectGoogle('${esc(a.id)}')">${c ? "🔄 إعادة ربط" : "🔗 ربط جوجل/يوتيوب"}</button></span></div>`;
+  }).join("") : "<span class='hint'>ضيف جيميل الأول من «📧 ➕ جيميل جديد»</span>";
+  document.getElementById("ytAcc").innerHTML = '<option value="">توزيع تلقائي على القنوات</option>' +
+    Object.entries(YT.connected||{}).map(([k,v]) => `<option value="${esc(k)}">${esc(v.channel_title||k)}</option>`).join("");
+  const st = YT.status||{};
+  document.getElementById("ytStat").textContent = `حد يومي ${YT.config.daily} • فاصل ${YT.config.gap} دقيقة • آخر فحص ${(st.last_run||"").slice(11,16)} ${st.last_result? "— "+st.last_result:""}`;
+  const lab = {queued:"⏳ في الطابور", uploading:"⬆️ بيترفع", published:"✅ اتنشر", error:"❌ خطأ"};
+  const q = (YT.queue||[]).slice().reverse();
+  document.getElementById("ytQ").innerHTML = q.length ? q.map(v => `<div class="row" style="flex-wrap:wrap">
+    <span>${lab[v.status]||v.status} • ${esc(v.title||v.topic)} ${v.shorts?"<b>[Shorts]</b>":""}
+      ${v.video_id ? `<a style="color:#38bdf8" target="_blank" href="https://youtu.be/${esc(v.video_id)}">↗ ${esc(v.privacy_result||"")}</a>` : ""}
+      ${v.hashtags ? "<span style='color:#94a3b8'>"+esc(v.hashtags.join(" "))+"</span>" : ""}
+      ${v.error ? "<br><span style='color:#f87171;font-size:11px'>"+esc(v.error)+"</span>" : ""}</span>
+    <span>${v.status==="error"?`<button class="mini" onclick="api('/api/yt-retry',{id:'${v.id}'}).then(ytRefresh)">إعادة</button>`:""}
+      ${["queued","error"].includes(v.status)?`<button class="mini" style="color:#ef4444" onclick="api('/api/yt-delete',{id:'${v.id}'}).then(ytRefresh)">✕</button>`:""}</span></div>`).join("")
+    : "<span class='hint'>الطابور فاضي</span>";
+}
+async function ytUpload(){
+  if(YT && !YT.server){ window.open(YT.remote_url || "https://accounts.vps.oxygen11.com", "_blank"); return; }
+  const fs = [...document.getElementById("ytFiles").files]; if(!fs.length) return alert("اختار فيديو");
+  const base = "";
+  for(const [i,f] of fs.entries()){
+    document.getElementById("ytProg").textContent = `بيرفع ${i+1}/${fs.length}: ${f.name}...`;
+    const q = new URLSearchParams({name:f.name, topic:document.getElementById("ytTopic").value, city:document.getElementById("ytCity").value,
+      account:document.getElementById("ytAcc").value, privacy:document.getElementById("ytPriv").value, shorts:document.getElementById("ytShorts").checked?"1":"0"});
+    await fetch(base + "/api/yt-upload?" + q, {method:"POST", body:f});
+  }
+  document.getElementById("ytProg").textContent = "تم ✔"; document.getElementById("ytFiles").value = ""; ytRefresh();
 }
 
 /* ---------- الإضافة الجماعية ---------- */
@@ -594,6 +723,10 @@ window.onload = () => {
 </html>"""
 
 
+def esc_html(t):
+    return str(t).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def account_dir(acc_id):
     return os.path.join(FILES_DIR, safe_id(acc_id))
 
@@ -601,6 +734,16 @@ def account_dir(acc_id):
 class Handler(SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
+
+    def _html(self, msg, code=200):
+        page = ('<!doctype html><meta charset="utf-8"><body style="background:#080c16;color:#e2e8f0;font-family:Tahoma;'
+                'direction:rtl;padding:40px;font-size:18px;line-height:2">' + msg +
+                '<br><br><a style="color:#38bdf8" href="/">↩ رجوع للوحة الحسابات</a></body>').encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(page)))
+        self.end_headers()
+        self.wfile.write(page)
 
     def _json(self, obj, code=200):
         data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
@@ -625,6 +768,59 @@ class Handler(SimpleHTTPRequestHandler):
         elif path == "/api/raw":
             with LOCK:
                 self._json(load_data())
+        elif path == "/oauth/start":
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            acc_id = q.get("id", [""])[0]
+            if not G_CLIENT_ID:
+                return self._html("⚠️ ربط جوجل مش متظبط على السيرفر لسه (GOOGLE_CLIENT_ID).")
+            hint = next((a.get("email") or a.get("login") for a in load_data() if a["id"] == acc_id), "")
+            self.send_response(302)
+            self.send_header("Location", google_auth_url(acc_id, hint if "@" in (hint or "") else ""))
+            self.end_headers()
+        elif path == "/oauth/callback":
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            acc_id, code = q.get("state", [""])[0], q.get("code", [""])[0]
+            if not code:
+                return self._html("❌ الربط اتلغى: " + esc_html(q.get("error", ["?"])[0]))
+            try:
+                tok = google_exchange(code)
+                if not tok.get("refresh_token"):
+                    return self._html("⚠️ جوجل ما بعتش صلاحية دائمة. افتح myaccount.google.com/permissions، شيل التطبيق، وجرّب الربط تاني.")
+                info = {}
+                try:
+                    info = yt_channel_info(tok["access_token"])
+                except Exception as e:
+                    print("channel info error:", e, flush=True)
+                with YT_LOCK:
+                    tokens = _jload(TOKENS_FILE, {})
+                    tokens[acc_id] = dict(info, refresh_token=tok["refresh_token"], scope=tok.get("scope", ""), connected_at=now_iso())
+                    _jsave(TOKENS_FILE, tokens)
+                with LOCK:
+                    data = load_data()
+                    for a in data:
+                        if a["id"] == acc_id:
+                            a["google_connected"] = True
+                            a["yt_channel"] = info.get("channel_title", "")
+                            a["updated_at"] = now_iso()
+                    save_data(data)
+                ch = info.get("channel_title") or "(الحساب ده لسه ملوش قناة — اعمل قناة من youtube.com وبعدين اربط تاني)"
+                return self._html("✅ تم ربط الحساب بنجاح<br>قناة يوتيوب: <b>" + esc_html(ch) + "</b>")
+            except urllib.error.HTTPError as e:
+                return self._html("❌ خطأ من جوجل: " + esc_html(e.read()[:300].decode("utf-8", "ignore")))
+        elif path == "/api/youtube":
+            tokens = _jload(TOKENS_FILE, {})
+            self._json({"ready": bool(G_CLIENT_ID and G_CLIENT_SECRET), "server": SERVER_MODE,
+                        "redirect_uri": PUBLIC_URL + "/oauth/callback",
+                        "connected": {k: {kk: vv for kk, vv in v.items() if kk not in ("refresh_token", "scope")} for k, v in tokens.items()},
+                        "queue": _jload(QUEUE_FILE, [])[-200:], "status": YT_STATUS,
+                        "config": {"daily": YT_DAILY_MAX, "gap": YT_GAP_MIN},
+                        "remote_url": (sync_cfg() or {}).get("url", "")})
+        elif path == "/api/trash":
+            with LOCK:
+                self._json([{"id": a["id"], "login": a.get("login", ""), "platform": a.get("platform", "")}
+                            for a in load_data() if a.get("deleted")])
+        elif path == "/api/backups":
+            self._json(sorted((f for f in os.listdir(BACKUP_DIR) if f.endswith(".json")), reverse=True))
         elif path == "/api/sync-status":
             self._json(SYNC_STATUS)
         elif path.startswith("/files/"):
@@ -681,6 +877,29 @@ class Handler(SimpleHTTPRequestHandler):
                 save_data(data)
             return self._json({"status": "ok", "name": final})
 
+        if url.path == "/api/yt-upload":
+            qs = urllib.parse.parse_qs(url.query)
+            g = lambda k, d="": qs.get(k, [d])[0]
+            name = safe_name(g("name", "video.mp4"))
+            base, ext = os.path.splitext(name)
+            final = time.strftime("%Y%m%d-%H%M%S_") + base[:60] + (ext or ".mp4")
+            remaining = length
+            with open(os.path.join(VIDEOS_DIR, final), "wb") as f:
+                while remaining > 0:
+                    chunk = self.rfile.read(min(1024 * 1024, remaining))
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    remaining -= len(chunk)
+            item = {"id": "v" + str(int(time.time() * 1000)), "file": final, "topic": g("topic") or base,
+                    "city": g("city", "مكة"), "account": g("account"), "shorts": g("shorts") == "1",
+                    "privacy": g("privacy", "public"), "status": "queued", "added_at": now_iso()}
+            with YT_LOCK:
+                queue = _jload(QUEUE_FILE, [])
+                queue.append(item)
+                _jsave(QUEUE_FILE, queue)
+            return self._json({"status": "ok", "item": item})
+
         body = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
         try:
             payload = json.loads(body)
@@ -702,12 +921,8 @@ class Handler(SimpleHTTPRequestHandler):
                     if prev is None or strip(prev) != strip(a):
                         a["updated_at"] = now_iso()
                     incoming.append(a)
-                # اللي اتشال من القائمة = اتحذف (نسجله علشان المزامنة)
-                for gone in old.values():
-                    if not gone.get("deleted"):
-                        incoming.append({"id": gone["id"], "deleted": True, "updated_at": now_iso()})
-                    else:
-                        incoming.append(gone)
+                # مهم: اللي مش في القائمة ما بيتمسحش أبداً — الحذف بس من /api/delete-account
+                incoming.extend(old.values())
                 save_data(incoming)
             return self._json({"status": "ok"})
 
@@ -721,9 +936,80 @@ class Handler(SimpleHTTPRequestHandler):
         if url.path == "/api/delete-account":
             acc_id = payload.get("id", "")
             with LOCK:
-                save_data([a if a["id"] != acc_id else {"id": acc_id, "deleted": True, "updated_at": now_iso()}
-                           for a in load_data()])
-            shutil.rmtree(account_dir(acc_id), ignore_errors=True)
+                data = load_data()
+                for a in data:
+                    if a["id"] == acc_id:
+                        a["deleted"] = True
+                        a["updated_at"] = now_iso()
+                save_data(data)
+            return self._json({"status": "ok"})
+
+        if url.path in ("/api/yt-delete", "/api/yt-retry"):
+            vid = payload.get("id", "")
+            with YT_LOCK:
+                queue = _jload(QUEUE_FILE, [])
+                for q in list(queue):
+                    if q["id"] != vid or q.get("status") in ("uploading", "published"):
+                        continue
+                    if url.path == "/api/yt-retry":
+                        q["status"], q["error"] = "queued", ""
+                    else:
+                        queue.remove(q)
+                        try:
+                            os.remove(os.path.join(VIDEOS_DIR, q["file"]))
+                        except Exception:
+                            pass
+                _jsave(QUEUE_FILE, queue)
+            return self._json({"status": "ok"})
+
+        if url.path == "/api/google-disconnect":
+            acc_id = payload.get("id", "")
+            with YT_LOCK:
+                tokens = _jload(TOKENS_FILE, {})
+                tokens.pop(acc_id, None)
+                _jsave(TOKENS_FILE, tokens)
+            with LOCK:
+                data = load_data()
+                for a in data:
+                    if a["id"] == acc_id:
+                        a["google_connected"] = False
+                        a["updated_at"] = now_iso()
+                save_data(data)
+            return self._json({"status": "ok"})
+
+        if url.path == "/api/restore-account":
+            acc_id = payload.get("id", "")
+            with LOCK:
+                data = load_data()
+                for a in data:
+                    if a["id"] == acc_id:
+                        a["deleted"] = False
+                        a["updated_at"] = now_iso()
+                save_data(data)
+            return self._json({"status": "ok"})
+
+        if url.path == "/api/wipe":
+            with LOCK:
+                data = load_data()
+                for a in data:
+                    a["deleted"] = True
+                    a["updated_at"] = now_iso()
+                save_data(data)
+            return self._json({"status": "ok"})
+
+        if url.path == "/api/backup-restore":
+            name = os.path.basename(payload.get("name", ""))
+            src = os.path.join(BACKUP_DIR, name)
+            if not os.path.isfile(src):
+                return self._json({"error": "not found"}, 404)
+            with LOCK:
+                make_backup("before-restore")
+                with open(src, "r", encoding="utf-8") as f:
+                    restored = json.load(f)
+                stamp = now_iso()
+                for a in restored:
+                    a["updated_at"] = stamp
+                save_data([normalize(a) for a in merge_lists(load_data(), restored)])
             return self._json({"status": "ok"})
 
         if url.path == "/api/delete-file":
@@ -806,6 +1092,227 @@ class Handler(SimpleHTTPRequestHandler):
         self._json({"error": "unknown"}, 404)
 
 
+# =====================================================================
+#  YouTube: ربط OAuth لكل جيميل + طابور فيديوهات + عامل نشر (قناة واحدة في المرة)
+#  بيشتغل على السيرفر بس (SERVER_MODE). التوكنات في ملف منفصل على السيرفر ومش بتتزامن.
+# =====================================================================
+G_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
+G_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
+GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "")
+GROQ_KEY = os.environ.get("GROQ_API_KEY", "")
+PUBLIC_URL = os.environ.get("PUBLIC_URL", "https://accounts.vps.oxygen11.com").rstrip("/")
+YT_DAILY_MAX = int(os.environ.get("YT_DAILY_MAX", "5"))
+YT_GAP_MIN = int(os.environ.get("YT_GAP_MINUTES", "120"))
+YT_CTA = os.environ.get("YT_CTA", "📲 اطلب فني الآن عبر واتساب — مجموعة أكسجين للصيانة | مكة وجدة\nhttps://oxygen11.com")
+G_SCOPES = " ".join([
+    "https://www.googleapis.com/auth/youtube.upload",
+    "https://www.googleapis.com/auth/youtube.readonly",
+    "https://www.googleapis.com/auth/blogger",
+    "https://www.googleapis.com/auth/webmasters",
+    "openid", "email",
+])
+TOKENS_FILE = os.path.join(PROJECT_ROOT, "google_tokens.json")
+VIDEOS_DIR = os.path.join(PROJECT_ROOT, "videos")
+QUEUE_FILE = os.path.join(PROJECT_ROOT, "youtube_queue.json")
+YT_LOCK = threading.Lock()
+os.makedirs(VIDEOS_DIR, exist_ok=True)
+
+
+def _jload(path, default):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return default
+
+
+def _jsave(path, obj):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+
+
+def _http(url, data=None, headers=None, method=None, timeout=60):
+    req = urllib.request.Request(url, data=data, method=method or ("POST" if data is not None else "GET"))
+    for k, v in (headers or {}).items():
+        req.add_header(k, v)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.status, dict(r.headers), r.read()
+
+
+def google_auth_url(acc_id, hint=""):
+    q = {"client_id": G_CLIENT_ID, "redirect_uri": PUBLIC_URL + "/oauth/callback", "response_type": "code",
+         "scope": G_SCOPES, "access_type": "offline", "prompt": "consent select_account", "state": acc_id}
+    if hint:
+        q["login_hint"] = hint
+    return "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode(q)
+
+
+def google_exchange(code):
+    body = urllib.parse.urlencode({"code": code, "client_id": G_CLIENT_ID, "client_secret": G_CLIENT_SECRET,
+                                   "redirect_uri": PUBLIC_URL + "/oauth/callback", "grant_type": "authorization_code"}).encode()
+    return json.loads(_http("https://oauth2.googleapis.com/token", body,
+                            {"Content-Type": "application/x-www-form-urlencoded"})[2])
+
+
+def google_access_token(acc_id):
+    tok = _jload(TOKENS_FILE, {}).get(acc_id) or {}
+    if not tok.get("refresh_token"):
+        raise RuntimeError("الحساب مش متربط بجوجل")
+    body = urllib.parse.urlencode({"refresh_token": tok["refresh_token"], "client_id": G_CLIENT_ID,
+                                   "client_secret": G_CLIENT_SECRET, "grant_type": "refresh_token"}).encode()
+    return json.loads(_http("https://oauth2.googleapis.com/token", body,
+                            {"Content-Type": "application/x-www-form-urlencoded"})[2])["access_token"]
+
+
+def yt_channel_info(access):
+    st, h, b = _http("https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true",
+                     headers={"Authorization": "Bearer " + access})
+    items = json.loads(b).get("items") or []
+    if not items:
+        return {}
+    it = items[0]
+    return {"channel_id": it["id"], "channel_title": it["snippet"].get("title", ""),
+            "videos": it.get("statistics", {}).get("videoCount", "0"),
+            "subs": it.get("statistics", {}).get("subscriberCount", "0")}
+
+
+def _ai(prompt):
+    """Gemini أولاً، Groq احتياطي — الاتنين مجانيين."""
+    if GEMINI_KEY:
+        try:
+            body = json.dumps({"contents": [{"parts": [{"text": prompt}]}],
+                               "generationConfig": {"responseMimeType": "application/json"}}).encode()
+            url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + GEMINI_KEY
+            r = json.loads(_http(url, body, {"Content-Type": "application/json"})[2])
+            return r["candidates"][0]["content"]["parts"][0]["text"]
+        except Exception as e:
+            print("gemini error:", e, flush=True)
+    if GROQ_KEY:
+        try:
+            body = json.dumps({"model": "llama-3.3-70b-versatile", "response_format": {"type": "json_object"},
+                               "messages": [{"role": "user", "content": prompt}]}).encode()
+            r = json.loads(_http("https://api.groq.com/openai/v1/chat/completions", body,
+                                 {"Content-Type": "application/json", "Authorization": "Bearer " + GROQ_KEY})[2])
+            return r["choices"][0]["message"]["content"]
+        except Exception as e:
+            print("groq error:", e, flush=True)
+    return ""
+
+
+def yt_metadata(item, channel_title=""):
+    """عنوان + وصف + هاشتاجات + تاجات حسب قواعد youtube-agent."""
+    topic = item.get("topic") or os.path.splitext(item.get("file", ""))[0]
+    city = item.get("city") or "مكة"
+    prompt = (
+        "أنت خبير SEO يوتيوب لشركة صيانة مكيفات وغرف تبريد في مكة وجدة (مجموعة أكسجين للصيانة والمقاولات العامة). "
+        f"اكتب بيانات رفع فيديو موضوعه: «{topic}» — المدينة: {city} — القناة: {channel_title}. "
+        "القواعد: عربي سعودي مفهوم، العنوان ≤ 70 حرف ويبدأ بالكلمة المفتاحية ويحتوي المدينة، بدون أسعار، "
+        "لا ادعاءات كاذبة. الوصف: أول سطرين فيهم الكلمة المفتاحية والمدينة، ثم ملخص 3-4 أسطر. "
+        "hashtags: 3 إلى 5 بدون مسافات. tags: 15 إلى 20 (عربي وإنجليزي). "
+        'رد JSON فقط بالشكل: {"title":"","description":"","hashtags":[""],"tags":[""]}'
+    )
+    meta = {}
+    try:
+        meta = json.loads(_ai(prompt) or "{}")
+    except Exception:
+        meta = {}
+    title = (meta.get("title") or item.get("title") or f"{topic} | {city}")[:95]
+    tags = [t.strip()[:30] for t in (meta.get("tags") or [topic, "صيانة مكيفات", "تكييف " + city, "غرف تبريد"]) if t.strip()][:25]
+    tags_total, keep = 0, []
+    for t in tags:                      # حد يوتيوب: 500 حرف للتاجات
+        if tags_total + len(t) + 2 > 480:
+            break
+        keep.append(t); tags_total += len(t) + 2
+    hashtags = ["#" + h.strip().lstrip("#").replace(" ", "_") for h in (meta.get("hashtags") or ["صيانة_مكيفات", "تكييف_" + city]) if h.strip()][:5]
+    desc = (meta.get("description") or topic) + "\n\n" + YT_CTA + "\n\n" + " ".join(hashtags)
+    return {"title": title, "description": desc[:4900], "tags": keep, "hashtags": hashtags}
+
+
+def yt_upload(acc_id, path, meta, privacy="public", shorts=False):
+    access = google_access_token(acc_id)
+    size = os.path.getsize(path)
+    title = meta["title"] + (" #Shorts" if shorts and "#shorts" not in meta["title"].lower() else "")
+    body = json.dumps({"snippet": {"title": title[:100], "description": meta["description"], "tags": meta["tags"],
+                                   "categoryId": "26", "defaultLanguage": "ar", "defaultAudioLanguage": "ar"},
+                       "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": False}}).encode()
+    st, h, _ = _http("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+                     body, {"Authorization": "Bearer " + access, "Content-Type": "application/json; charset=UTF-8",
+                            "X-Upload-Content-Length": str(size), "X-Upload-Content-Type": "video/*"})
+    loc = h.get("Location") or h.get("location")
+    with open(path, "rb") as f:
+        st, h, b = _http(loc, f, {"Content-Length": str(size), "Content-Type": "video/*"}, method="PUT", timeout=3600)
+    r = json.loads(b)
+    return {"video_id": r.get("id"), "privacy": r.get("status", {}).get("privacyStatus", privacy)}
+
+
+def yt_next_account(item, tokens, queue):
+    """توزيع بالدور: الحساب المحدد، وإلا أقل قناة نشرت النهاردة."""
+    if item.get("account") and item["account"] in tokens:
+        return item["account"]
+    today = time.strftime("%Y-%m-%d")
+    counts = {k: 0 for k, v in tokens.items() if v.get("refresh_token")}
+    for q in queue:
+        if q.get("status") == "published" and (q.get("published_at") or "").startswith(today) and q.get("posted_to") in counts:
+            counts[q["posted_to"]] += 1
+    return min(counts, key=lambda k: counts[k]) if counts else None
+
+
+YT_STATUS = {"last_run": "", "last_error": "", "running": False}
+
+
+def yt_worker_once():
+    with YT_LOCK:
+        queue = _jload(QUEUE_FILE, [])
+        tokens = _jload(TOKENS_FILE, {})
+        today = time.strftime("%Y-%m-%d")
+        done_today = [q for q in queue if q.get("status") == "published" and (q.get("published_at") or "").startswith(today)]
+        if len(done_today) >= YT_DAILY_MAX:
+            return "وصلنا الحد اليومي"
+        last = max([q.get("published_ts", 0) for q in queue] + [0])
+        if time.time() - last < YT_GAP_MIN * 60:
+            return "مستني الفاصل بين الفيديوهات"
+        item = next((q for q in queue if q.get("status") == "queued"), None)
+        if not item:
+            return "مفيش فيديوهات في الطابور"
+        acc = yt_next_account(item, tokens, queue)
+        if not acc:
+            return "مفيش قنوات متربطة"
+        item["status"] = "uploading"
+        _jsave(QUEUE_FILE, queue)
+    # الرفع برا القفل (ممكن ياخد وقت) — فيديو واحد بس في المرة
+    try:
+        meta = yt_metadata(item, tokens.get(acc, {}).get("channel_title", ""))
+        res = yt_upload(acc, os.path.join(VIDEOS_DIR, item["file"]), meta, item.get("privacy", "public"), item.get("shorts", False))
+        upd = {"status": "published", "posted_to": acc, "video_id": res["video_id"], "privacy_result": res["privacy"],
+               "title": meta["title"], "hashtags": meta["hashtags"], "published_at": now_iso(), "published_ts": time.time(), "error": ""}
+    except urllib.error.HTTPError as e:
+        upd = {"status": "error", "error": f"{e.code}: {e.read()[:300].decode('utf-8', 'ignore')}", "posted_to": acc}
+    except Exception as e:
+        upd = {"status": "error", "error": str(e)[:300], "posted_to": acc}
+    with YT_LOCK:
+        queue = _jload(QUEUE_FILE, [])
+        for q in queue:
+            if q["id"] == item["id"]:
+                q.update(upd)
+        _jsave(QUEUE_FILE, queue)
+    return upd["status"]
+
+
+def yt_loop():
+    while True:
+        try:
+            YT_STATUS["running"] = True
+            YT_STATUS["last_run"] = now_iso()
+            YT_STATUS["last_result"] = yt_worker_once()
+            YT_STATUS["last_error"] = ""
+        except Exception as e:
+            YT_STATUS["last_error"] = str(e)[:200]
+        time.sleep(300)
+
+
+
 def _remote(cfg, path, body=None, raw=None, ctype="application/json"):
     url = cfg["url"].rstrip("/") + path
     data = raw if raw is not None else (json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None)
@@ -825,6 +1332,8 @@ def sync_once():
         return
     remote = json.loads(_remote(cfg, "/api/raw"))
     with LOCK:
+        if time.time() - SYNC_STATUS.get("_bk", 0) > 6 * 3600:
+            make_backup("sync"); SYNC_STATUS["_bk"] = time.time()
         local = load_data()
         merged = [normalize(a) for a in merge_lists(local, remote)]
         save_data(merged)
@@ -870,4 +1379,7 @@ if __name__ == "__main__":
     if not SERVER_MODE:
         threading.Thread(target=start_browser, daemon=True).start()
         threading.Thread(target=sync_loop, daemon=True).start()
+    threading.Thread(target=backup_loop, daemon=True).start()
+    if SERVER_MODE:
+        threading.Thread(target=yt_loop, daemon=True).start()
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
