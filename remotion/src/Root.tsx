@@ -30,8 +30,8 @@ export const RemotionRoot: React.FC = () => {
           captions: [
             {text: 'جدة… الساعة ثنتين الظهر', startMs: 2300, endMs: 4800, speaker: 'الراوي'},
             {text: 'المكيف طفى وطلع له E4!', startMs: 9500, endMs: 12500, speaker: 'العميل'},
-            {text: 'صورة وحدة على الواتساب… والفني في الطريق', startMs: 17500, endMs: 21500, speaker: 'الراوي'},
-            {text: 'أكسجين… أي كود على مكيفك، عندنا له حل', startMs: 24000, endMs: 28500, speaker: 'الراوي'},
+            {text: 'صورة وحدة على الواتساب… والفني في الطريق', startMs: 17200, endMs: 20300, speaker: 'الراوي'},
+            {text: 'أكسجين… أي كود على مكيفك، عندنا له حل', startMs: 20500, endMs: 22900, speaker: 'الراوي'},
           ],
           music: '',
           voice: '',

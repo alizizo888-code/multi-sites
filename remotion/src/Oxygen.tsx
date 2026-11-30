@@ -113,7 +113,7 @@ const ACUnit: React.FC<{state: 'error' | 'ok' | 'switch'; code: string; switchAt
         <rect x="40" y="60" width="820" height="70" rx="40" fill="#f6f9fc" />
         {[0, 1, 2, 3, 4, 5, 6].map((i) => <rect key={i} x={90 + i * 105} y="88" width="80" height="10" rx="5" fill="#d5dde6" />)}
         <rect x="90" y="260" width="720" height="14" rx="7" fill="#c3ccd6" />
-        <g transform={`rotate(${flap} 450 300)`}><rect x="110" y="292" width="680" height="22" rx="11" fill="#b4bfcb" /></g>
+        <rect x="110" y={292 + flap * 0.9} width="680" height={22 + flap * 0.5} rx="11" fill="#b4bfcb" opacity={1 - flap / 120} />
         {/* الشاشة */}
         {!ok && <rect x="640" y="168" width="170" height="78" rx="14" fill="#ff2a2a" opacity={blink ? 0.55 : 0.1} filter="url(#gl)" />}
         <rect x="650" y="176" width="150" height="62" rx="12" fill="#0b1220" />
@@ -298,7 +298,7 @@ export const Oxygen: React.FC<OxygenProps> = (p) => {
       <Sequence from={INTRO + HEAT} durationInFrames={ERR}><ErrorScene p={p} /></Sequence>
       <Sequence from={INTRO + HEAT + ERR} durationInFrames={FIX}><FixScene p={p} /></Sequence>
       <Sequence from={INTRO + HEAT + ERR + FIX} durationInFrames={END}><EndCard p={p} /></Sequence>
-      <Captions caps={p.captions} />
+      <Sequence durationInFrames={INTRO + HEAT + ERR + FIX}><Captions caps={p.captions} /></Sequence>
       {music}{voice}
     </AbsoluteFill>
   );
