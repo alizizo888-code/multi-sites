@@ -1,0 +1,6 @@
+chrome_profiles/
+account_files/
+accounts_permanent.json*
+*.env
+.env
+sync_config.json

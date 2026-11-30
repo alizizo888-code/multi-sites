@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة أكسجين الموحدة</title>
+<style>
+*{box-sizing:border-box;font-family:Tahoma,'Segoe UI',sans-serif}body{margin:0;background:#080c16;color:#e2e8f0;height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;background:#0f172a;border-bottom:1px solid #1e293b;flex-wrap:wrap}
+h1{font-size:16px;margin:0 0 0 16px;color:#38bdf8}
+.t{background:#1e293b;border:1px solid #334155;color:#cbd5e1;padding:8px 14px;border-radius:20px;cursor:pointer;font-weight:bold;font-size:13px}
+.t.on{background:#2563eb;color:#fff;border-color:#60a5fa}.sp{flex:1}
+a.ext{color:#94a3b8;font-size:12px;text-decoration:none}
+main{flex:1;position:relative}iframe,.pane{position:absolute;inset:0;width:100%;height:100%;border:0;display:none}.show{display:block}
+.pane{overflow:auto;padding:20px}.card{background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:16px;margin-bottom:14px;max-width:900px}
+.c{padding:8px 0;border-bottom:1px solid #1e293b;font-size:13px}.c b{color:#fbbf24;direction:ltr;display:inline-block}.c span{color:#64748b;font-size:11px}
+.btn{display:inline-block;background:#2563eb;color:#fff;padding:8px 14px;border-radius:6px;text-decoration:none;font-size:13px;margin-left:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;max-width:1100px}
+.tile{display:block;background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:16px;text-decoration:none;color:#e2e8f0;cursor:pointer;transition:.15s}
+.tile:hover{border-color:#38bdf8;transform:translateY(-2px)}.tile i{font-style:normal;font-size:26px;display:block}.tile b{display:block;margin:8px 0 4px}.tile s{text-decoration:none;color:#94a3b8;font-size:12px}
+.flow{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;max-width:1100px}
+.st{background:#0f172a;border:1px dashed #334155;border-radius:12px;padding:14px}.st em{font-style:normal;background:#2563eb;border-radius:50%;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-weight:bold;margin-left:8px}.st b{font-size:14px}.st s{display:block;text-decoration:none;color:#94a3b8;font-size:12px;margin-top:6px}
+</style></head><body>
+<header>
+  <h1>🛡️ لوحة أكسجين الموحدة</h1>
+  <button class="t on" data-p="home">🏠 الرئيسية</button>
+  <button class="t" data-p="acc">👥 الحسابات</button>
+  <button class="t" data-p="prof">🌐 كروم البروفايلات</button>
+  <button class="t" data-p="code">💻 الكود</button>
+  <div class="sp"></div>
+  <a class="ext" id="ext" href="https://panel.vps.oxygen11.com" target="_blank">↗ فتح في تاب مستقل</a>
+</header>
+<main>
+  <div id="home" class="pane show">
+    <h2 style="margin:0 0 6px;color:#38bdf8">مواقع متعددة — مركز التحكم</h2>
+    <p style="color:#94a3b8;font-size:13px;margin:0 0 16px">ابدأ من هنا: كل حاجة قدامك، ادخل على اللي محتاجه.</p>
+    <div class="grid">
+      <a class="tile" data-go="acc"><i>👥</i><b>لوحة الحسابات</b><s>جيميل، يوتيوب، فيسبوك، تيك توك، واتساب — البيانات والملفات</s></a>
+      <a class="tile" data-go="prof"><i>🌐</i><b>كروم البروفايلات</b><s>ادخل جوه أي أكونت — الجلسات محفوظة على السيرفر</s></a>
+      <a class="tile" href="https://profiles.vps.oxygen11.com" target="_blank"><i>🗂️</i><b>فتح الكروم في صفحة مستقلة</b><s>شاشة كاملة لفتح صفحات وتابات متعددة</s></a>
+      <a class="tile" href="https://chromewebstore.google.com/search/claude" target="_blank"><i>🧩</i><b>إضافة Claude للمتصفح</b><s>افتحه من داخل كروم السيرفر وركّبه في بروفايل الشغل</s></a>
+      <a class="tile" href="https://chromewebstore.google.com/" target="_blank"><i>🛒</i><b>إضافات متصفح أخرى</b><s>متجر إضافات كروم</s></a>
+      <a class="tile" data-go="code"><i>💻</i><b>الكود والتحديثات</b><s>ريبو multi-sites وآخر التعديلات</s></a>
+      <a class="tile" href="https://desk.oxygen11.com" target="_blank"><i>🏢</i><b>الديسك</b><s>إدارة أكسجين ومتقن</s></a>
+      <a class="tile" href="https://n8n.vps.oxygen11.com" target="_blank"><i>⚙️</i><b>n8n</b><s>الأتمتة على السيرفر</s></a>
+    </div>
+    <h3 style="color:#38bdf8;margin:24px 0 10px">🔄 خط سير العمل (Workflow)</h3>
+    <div class="flow">
+      <div class="st"><em>1</em><b>أضف الأكونت</b><s>من لوحة الحسابات: المنصة، الدخول، الباسورد، اسم البروفايل</s></div>
+      <div class="st"><em>2</em><b>افتح بروفايله وسجّل دخول</b><s>في كروم السيرفر — مرة واحدة والجلسة تفضل</s></div>
+      <div class="st"><em>3</em><b>اربط الصلاحيات</b><s>جوجل: Blogger / Search Console / YouTube — ووردبريس: Application Password</s></div>
+      <div class="st"><em>4</em><b>الأتمتة تشتغل لوحدها</b><s>مقالات ونشر وDNS وتقرير يومي — قريباً</s></div>
+    </div>
+  </div>
+  <iframe id="acc" data-src="https://accounts.vps.oxygen11.com" allow="clipboard-read; clipboard-write"></iframe>
+  <iframe id="prof" data-src="https://profiles.vps.oxygen11.com" allow="clipboard-read; clipboard-write; fullscreen; autoplay"></iframe>
+  <div id="code" class="pane">
+    <div class="card"><h3 style="margin-top:0">ريبو multi-sites</h3>
+      <a class="btn" href="https://github.com/alizizo888-code/multi-sites" target="_blank">فتح الريبو</a>
+      <a class="btn" href="https://github.com/alizizo888-code/multi-sites/blob/main/local/app_v4.py" target="_blank">كود اللوحة</a>
+      <a class="btn" href="https://github.com/alizizo888-code/multi-sites/edit/main/local/app_v4.py" target="_blank">✏️ تعديل مباشر</a>
+      <p style="font-size:12px;color:#94a3b8">أي تعديل يترفع على الريبو بيوصل للسيرفر لوحده خلال دقيقة.</p></div>
+    <div class="card"><h3 style="margin-top:0">آخر التحديثات</h3><div id="commits">جاري التحميل...</div></div>
+  </div>
+</main>
+<script>
+const links={home:"https://panel.vps.oxygen11.com",acc:"https://accounts.vps.oxygen11.com",prof:"https://profiles.vps.oxygen11.com",code:"https://github.com/alizizo888-code/multi-sites"};
+function go(p){document.querySelector('.t[data-p="'+p+'"]').click();}
+document.querySelectorAll("[data-go]").forEach(a=>a.onclick=()=>go(a.dataset.go));
+document.querySelectorAll(".t").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".t").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll("main>*").forEach(x=>x.classList.remove("show"));
+  const el=document.getElementById(b.dataset.p); if(el.dataset.src&&!el.src) el.src=el.dataset.src;
+  el.classList.add("show"); document.getElementById("ext").href=links[b.dataset.p];
+});
+fetch("https://api.github.com/repos/alizizo888-code/multi-sites/commits?per_page=10").then(r=>r.json()).then(a=>{
+  document.getElementById("commits").innerHTML=a.map(c=>`<div class="c"><b>${c.sha.slice(0,7)}</b> ${c.commit.message.split("\n")[0].replace(/</g,"&lt;")} <span>— ${new Date(c.commit.author.date).toLocaleString("ar-SA")}</span></div>`).join("");
+}).catch(()=>document.getElementById("commits").textContent="تعذر التحميل");
+</script></body></html>

@@ -1,0 +1,8 @@
+{
+  "HomepageLocation": "https://www.google.com",
+  "HomepageIsNewTabPage": false,
+  "ShowHomeButton": true,
+  "RestoreOnStartup": 4,
+  "RestoreOnStartupURLs": ["https://www.google.com"],
+  "NewTabPageLocation": "https://www.google.com"
+}

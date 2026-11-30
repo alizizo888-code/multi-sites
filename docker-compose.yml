@@ -1,0 +1,98 @@
+# Deployed on Hostinger VPS from this file's raw URL.
+# Env (set on Hostinger, never in repo): BASIC_AUTH_USERS, LAUNCHER_TOKEN, GOOGLE_CLIENT_ID/SECRET, GEMINI_API_KEY, GROQ_API_KEY
+services:
+  chromium:
+    image: lscr.io/linuxserver/chromium:latest
+    restart: always
+    security_opt: [seccomp:unconfined]
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Asia/Riyadh
+      - LC_ALL=ar_SA.UTF-8
+      - TITLE=Oxygen Profiles
+      - LAUNCHER_TOKEN=${LAUNCHER_TOKEN}
+      - CHROME_CLI=--lang=ar --no-first-run --no-default-browser-check https://www.google.com
+    volumes:
+      - chromium_config:/config
+    configs:
+      - source: launcher_svc
+        target: /custom-services.d/launcher
+        mode: 0755
+      - source: chrome_policy
+        target: /etc/chromium/policies/managed/oxygen.json
+    shm_size: "1gb"
+    mem_limit: 1200m
+    memswap_limit: 1200m
+    pids_limit: 400
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=n8n_default
+      - traefik.http.routers.profiles.rule=Host(`profiles.vps.oxygen11.com`)
+      - traefik.http.routers.profiles.entrypoints=web,websecure
+      - traefik.http.routers.profiles.tls.certresolver=mytlschallenge
+      - traefik.http.routers.profiles.middlewares=profiles-auth
+      - traefik.http.middlewares.profiles-auth.basicauth.users=${BASIC_AUTH_USERS}
+      - traefik.http.services.profiles.loadbalancer.server.port=3000
+    networks: [edge]
+  accounts:
+    image: python:3.12-slim
+    restart: always
+    command: ["sh", "-c", "python -c \"$$F\" https://raw.githubusercontent.com/alizizo888-code/multi-sites/main/server/runner.py /runner.py && exec python -u /runner.py"]
+    environment:
+      - F=import urllib.request,sys;open(sys.argv[2],'wb').write(urllib.request.urlopen(sys.argv[1]).read())
+      - SERVER_MODE=1
+      - DATA_DIR=/data
+      - PORT=8000
+      - PROFILES_URL=https://profiles.vps.oxygen11.com
+      - LAUNCHER_URL=http://chromium:8090
+      - LAUNCHER_TOKEN=${LAUNCHER_TOKEN}
+      - PUBLIC_URL=https://accounts.vps.oxygen11.com
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - YT_DAILY_MAX=${YT_DAILY_MAX:-5}
+      - YT_GAP_MINUTES=${YT_GAP_MINUTES:-120}
+      - TZ=Asia/Riyadh
+    volumes:
+      - accounts_data:/data
+    mem_limit: 300m
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=n8n_default
+      - traefik.http.routers.accounts.rule=Host(`accounts.vps.oxygen11.com`)
+      - traefik.http.routers.accounts.entrypoints=web,websecure
+      - traefik.http.routers.accounts.tls.certresolver=mytlschallenge
+      - traefik.http.routers.accounts.middlewares=profiles-auth
+      - traefik.http.services.accounts.loadbalancer.server.port=8000
+    networks: [edge]
+  dash:
+    image: python:3.12-slim
+    restart: always
+    command: ["sh", "-c", "python -c \"$$F\" https://raw.githubusercontent.com/alizizo888-code/multi-sites/main/server/runner_dash.py /dash.py && exec python -u /dash.py"]
+    environment:
+      - F=import urllib.request,sys;open(sys.argv[2],'wb').write(urllib.request.urlopen(sys.argv[1]).read())
+    mem_limit: 80m
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=n8n_default
+      - traefik.http.routers.dash.rule=Host(`panel.vps.oxygen11.com`)
+      - traefik.http.routers.dash.entrypoints=web,websecure
+      - traefik.http.routers.dash.tls.certresolver=mytlschallenge
+      - traefik.http.routers.dash.middlewares=profiles-auth
+      - traefik.http.services.dash.loadbalancer.server.port=8000
+    networks: [edge]
+volumes:
+  accounts_data:
+  chromium_config:
+networks:
+  edge: { external: true, name: n8n_default }
+configs:
+  launcher_svc:
+    content: |
+      #!/usr/bin/with-contenv bash
+      python3 -c "import urllib.request;open('/tmp/launcher.py','wb').write(urllib.request.urlopen('https://raw.githubusercontent.com/alizizo888-code/multi-sites/main/server/launcher.py').read())"
+      exec s6-setuidgid abc python3 /tmp/launcher.py
+  chrome_policy:
+    content: '{"HomepageLocation":"https://www.google.com","HomepageIsNewTabPage":false,"ShowHomeButton":true,"RestoreOnStartup":4,"RestoreOnStartupURLs":["https://www.google.com"],"NewTabPageLocation":"https://www.google.com"}'
