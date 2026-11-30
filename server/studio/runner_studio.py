@@ -79,6 +79,8 @@ class H(BaseHTTPRequestHandler):
 
 
 sync()
+if not films():  # أول تشغيل: سكربت تجربة فورًا
+    threading.Thread(target=generate, args=(1,), daemon=True).start()
 threading.Thread(target=loop, daemon=True).start()
 print("studio on :8000", flush=True)
 ThreadingHTTPServer(("0.0.0.0", 8000), H).serve_forever()
