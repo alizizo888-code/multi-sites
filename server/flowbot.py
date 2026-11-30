@@ -103,13 +103,26 @@ def start_browser(chrome_bin, env):
     for f in ("SingletonLock", "SingletonCookie", "SingletonSocket"):
         try: os.remove(os.path.join(BOT, f))
         except Exception: pass
-    cmd = [chrome_bin, f"--user-data-dir={BOT}", f"--remote-debugging-port={PORT}", "--remote-allow-origins=*",
-           "--no-first-run", "--no-default-browser-check", "--lang=ar", "--window-size=1600,950", "https://flow.google.com/"]
-    PROC = subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=open("/config/flowbot-chrome.log", "a"))
-    for _ in range(40):
+    # استنى شاشة السيرفر (Wayland) تقوم — الكروم بيقع لو اتفتح قبلها
+    for _ in range(90):
+        if os.path.exists("/config/.XDG/wayland-0"): break
         time.sleep(1)
-        if browser_up(): log("الكروم الآلي شغال"); return True
-    log("الكروم الآلي ما اشتغلش — شوف /config/flowbot-chrome.log"); return False
+    env = dict(env)
+    if os.path.exists("/config/.XDG/wayland-0"):
+        env["WAYLAND_DISPLAY"] = "wayland-0"; env.setdefault("XDG_RUNTIME_DIR", "/config/.XDG")
+    base = [chrome_bin, f"--user-data-dir={BOT}", f"--remote-debugging-port={PORT}", "--remote-allow-origins=*",
+            "--no-first-run", "--no-default-browser-check", "--lang=ar", "--window-size=1600,950"]
+    for extra in ([], ["--headless=new", "--no-sandbox", "--disable-gpu"]):
+        PROC = subprocess.Popen(base + extra + ["https://flow.google.com/"], env=env, stdout=subprocess.DEVNULL,
+                                stderr=open("/config/flowbot-chrome.log", "a"))
+        for _ in range(45):
+            time.sleep(1)
+            if browser_up(): log("الكروم الآلي شغال", "(headless)" if extra else "(على الشاشة)"); return True
+        try: PROC.kill()
+        except Exception: pass
+        try: log("كروم وقع:", open("/config/flowbot-chrome.log").read()[-600:].replace("\n", " | "))
+        except Exception: pass
+    log("الكروم الآلي ما اشتغلش"); return False
 
 
 def page():
