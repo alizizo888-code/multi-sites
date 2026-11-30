@@ -5,7 +5,7 @@ import {
 } from 'remotion';
 import {loadFont} from '@remotion/google-fonts/Cairo';
 
-const {fontFamily} = loadFont('normal', {weights: ['400', '700', '900'], subsets: ['arabic', 'latin']});
+export const {fontFamily} = loadFont('normal', {weights: ['400', '700', '900'], subsets: ['arabic', 'latin']});
 
 export type Caption = {text: string; startMs: number; endMs: number; speaker?: string};
 export type Clip = {src: string; seconds: number};
@@ -31,7 +31,7 @@ const src = (s: string) => (/^https?:/.test(s) ? s : staticFile(s));
 const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 
 // ---------------- اللوجو البيضاوي (نسخة فيكتور من لوجو أكسجين) ----------------
-const Badge: React.FC<{size?: number; delay?: number}> = ({size = 760, delay = 0}) => {
+export const Badge: React.FC<{size?: number; delay?: number}> = ({size = 760, delay = 0}) => {
   const f = useCurrentFrame() - delay;
   const {fps} = useVideoConfig();
   const s = spring({frame: f, fps, config: {damping: 12, mass: 0.8}});
@@ -63,7 +63,7 @@ const Badge: React.FC<{size?: number; delay?: number}> = ({size = 760, delay = 0
 };
 
 // ندف تلج / جزيئات هوا
-const Snow: React.FC<{n?: number; color?: string; speed?: number}> = ({n = 40, color = '#bfefff', speed = 1}) => {
+export const Snow: React.FC<{n?: number; color?: string; speed?: number}> = ({n = 40, color = '#bfefff', speed = 1}) => {
   const f = useCurrentFrame();
   const {width, height} = useVideoConfig();
   return (
@@ -210,7 +210,7 @@ const WhatsApp: React.FC = () => (
     <path d="M22 44l2-7a14 14 0 1 1 5 5z" fill="none" stroke="#fff" strokeWidth="4" strokeLinejoin="round" /></svg>
 );
 
-const EndCard: React.FC<{p: OxygenProps}> = ({p}) => {
+export const EndCard: React.FC<{p: OxygenProps}> = ({p}) => {
   const f = useCurrentFrame();
   const {fps} = useVideoConfig();
   return (

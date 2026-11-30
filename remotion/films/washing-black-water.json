@@ -1,0 +1,41 @@
+{
+  "id": "washing-black-water",
+  "title": "الموية السودا — غسيل مكيفات",
+  "service": "غسيل مكيفات",
+  "city": "مكة المكرمة وجدة",
+  "cast": {
+    "narrator": {"name": "الراوي", "voice": "ar-SA-HamedNeural", "rate": "-6%", "pitch": "-8Hz", "face": ""},
+    "umm": {"name": "أم عبدالله", "voice": "ar-SA-ZariyahNeural", "rate": "-2%", "pitch": "+0Hz", "face": "lib/faces/umm-abdullah.jpg"},
+    "abdullah": {"name": "عبدالله", "voice": "ar-AE-FatimaNeural", "rate": "+6%", "pitch": "+60Hz", "face": "lib/faces/abdullah.jpg"},
+    "mazen": {"name": "مازن — فني أكسجين", "voice": "ar-KW-FahedNeural", "rate": "+2%", "pitch": "+4Hz", "face": "lib/faces/tech-mazen.jpg"}
+  },
+  "scenes": [
+    {"image": "lib/v2/v2-s1.jpg", "motion": "in", "lines": [
+      {"who": "narrator", "text": "العزيزية… الساعة تسع الصبح."},
+      {"who": "abdullah", "text": "يمّه… ريحة المكيف تخنق!"},
+      {"who": "umm", "text": "والله صاير يطلّع غبار… وما يبرّد زي أول."}
+    ]},
+    {"image": "lib/v2/v2-s2.jpg", "motion": "out", "chip": "⚠️ غبار + عفن جوّه المكيف", "lines": [
+      {"who": "narrator", "text": "الغبار والعفن يتجمّعون جوّه المكيف… وأنت ما تشوفهم."}
+    ]},
+    {"image": "lib/v2/v2-s3.jpg", "motion": "left", "lines": [
+      {"who": "mazen", "text": "السلام عليكم، فريق أكسجين للغسيل. نفرش الغطا ونربط كفر الغسيل."}
+    ]},
+    {"image": "lib/v2/v2-s4.jpg", "motion": "up", "lines": [
+      {"who": "mazen", "text": "الحين نغسل الكويل بالضغط… من فوق لتحت."},
+      {"who": "narrator", "text": "غسيل كامل بالمية والضغط… والأرض مفروشة ونظيفة."}
+    ]},
+    {"image": "lib/v2/v2-s5.jpg", "motion": "in", "lines": [
+      {"who": "umm", "text": "يا ساتر! كل هذا كان داخل المكيف؟"},
+      {"who": "mazen", "text": "إيه والله… وكان يطلع عليكم مع الهوا."}
+    ]},
+    {"image": "lib/v2/v2-s6.jpg", "motion": "right", "chip": "✔️ تبريد أقوى • هوا أنظف", "lines": [
+      {"who": "mazen", "text": "فلتر نظيف… والمكيف يرجع يبرّد زي الجديد."}
+    ]},
+    {"image": "lib/v2/v2-s7.jpg", "motion": "out", "lines": [
+      {"who": "abdullah", "text": "يمّه! الهوا صار بارد ونظيف!"},
+      {"who": "umm", "text": "الله يعطيكم العافية يا أكسجين."}
+    ]}
+  ],
+  "end": {"who": "narrator", "text": "أكسجين… غسيل وصيانة مكيفات في مكة وجدة. كلّمنا على الواتساب الحين."}
+}

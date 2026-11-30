@@ -1,0 +1,41 @@
+name: Oxygen dialogue film (voices + Remotion)
+# film = اسم ملف في remotion/films/ (من غير .json). بيعمل الأصوات (edge-tts مجاني) ويرندر الفيلم بالحوار.
+on:
+  workflow_dispatch:
+    inputs:
+      film: { description: 'film id', required: true, default: 'washing-black-water' }
+permissions:
+  contents: write
+concurrency: { group: render, cancel-in-progress: false }
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Voices (edge-tts)
+        working-directory: remotion
+        run: |
+          pip install -q edge-tts
+          python tools/build_film.py "${{ inputs.film }}"
+      - name: Install Remotion
+        working-directory: remotion
+        run: |
+          V=$(npm view remotion version)
+          npm init -y >/dev/null 2>&1 || true
+          npm i --no-audit --no-fund remotion@$V @remotion/cli@$V @remotion/google-fonts@$V react@19 react-dom@19 typescript@5
+      - name: Render
+        working-directory: remotion
+        run: npx remotion render src/index.ts OxygenDialogue "out/${{ inputs.film }}.mp4" --props=props.json --crf=20 --log=info
+      - name: Save to branch renders
+        run: |
+          N="${{ inputs.film }}"
+          cp "remotion/out/$N.mp4" /tmp/; cp remotion/props.json "/tmp/$N.props.json"
+          git config user.name "render-bot"; git config user.email "render-bot@users.noreply.github.com"
+          if git fetch -q origin renders:refs/remotes/origin/renders; then git checkout -q -B renders origin/renders; else git checkout -q --orphan renders; git rm -rqf --cached . ; fi
+          mkdir -p renders && cp "/tmp/$N.mp4" "/tmp/$N.props.json" renders/
+          git add renders/"$N.mp4" renders/"$N.props.json" && git commit -qm "film $N" && git push -q origin renders

@@ -37,7 +37,7 @@ jobs:
           N="${{ inputs.name }}"; N="${N:-oxygen-demo}"
           cp "remotion/out/$N.mp4" /tmp/
           git config user.name "render-bot"; git config user.email "render-bot@users.noreply.github.com"
-          git fetch origin renders 2>/dev/null && git checkout -B renders origin/renders || git checkout --orphan renders
+          if git fetch -q origin renders:refs/remotes/origin/renders; then git checkout -q -B renders origin/renders; else git checkout -q --orphan renders; fi
           git rm -rq --cached . 2>/dev/null || true
           mkdir -p renders && cp "/tmp/$N.mp4" renders/
           git add renders/"$N.mp4" && git commit -qm "render $N" && git push -q origin renders

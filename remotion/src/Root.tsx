@@ -1,6 +1,7 @@
 import React from 'react';
 import {Composition} from 'remotion';
 import {Oxygen, oxygenDuration, OxygenProps} from './Oxygen';
+import {Dialogue, DialogueProps} from './Dialogue';
 
 // فيلم أكسجين: يشتغل لوحده (موشن كامل) أو فوق مشاهد Flow (clips) + ترجمة متزامنة + خاتمة.
 export const RemotionRoot: React.FC = () => {
@@ -36,6 +37,16 @@ export const RemotionRoot: React.FC = () => {
           music: '',
           voice: '',
         }}
+      />
+      <Composition
+        id="OxygenDialogue"
+        component={Dialogue}
+        fps={30}
+        width={1080}
+        height={1920}
+        durationInFrames={900}
+        calculateMetadata={({props}) => ({durationInFrames: Math.ceil(((props as DialogueProps).totalMs / 1000) * 30)})}
+        defaultProps={{title: '', service: '', city: '', phones: [], site: '', services: [], scenes: [], lines: [], endStartMs: 0, totalMs: 30000, music: ''}}
       />
     </>
   );
