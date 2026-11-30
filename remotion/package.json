@@ -1,0 +1,9 @@
+{
+  "name": "oxygen-motion",
+  "private": true,
+  "description": "قالب موشن أكسجين — Remotion",
+  "scripts": {
+    "studio": "remotion studio",
+    "render": "remotion render Oxygen out/oxygen.mp4"
+  }
+}
