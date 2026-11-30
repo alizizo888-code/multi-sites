@@ -1,0 +1,190 @@
+{
+ "title": "الموية السودا — غسيل مكيفات",
+ "service": "غسيل مكيفات",
+ "city": "مكة المكرمة وجدة",
+ "phones": [
+  "0549423050",
+  "0536554731"
+ ],
+ "site": "oxygen11.com",
+ "services": [
+  "صيانة",
+  "غسيل",
+  "تركيب",
+  "غرف تبريد"
+ ],
+ "scenes": [
+  {
+   "image": "lib/v2/v2-s1.jpg",
+   "motion": "in",
+   "chip": "",
+   "startMs": 1600,
+   "endMs": 18418
+  },
+  {
+   "image": "lib/v2/v2-s2.jpg",
+   "motion": "out",
+   "chip": "⚠️ غبار + عفن جوّه المكيف",
+   "startMs": 18418,
+   "endMs": 27119
+  },
+  {
+   "image": "lib/v2/v2-s3.jpg",
+   "motion": "left",
+   "chip": "",
+   "startMs": 27119,
+   "endMs": 36134
+  },
+  {
+   "image": "lib/v2/v2-s4.jpg",
+   "motion": "up",
+   "chip": "",
+   "startMs": 36134,
+   "endMs": 49410
+  },
+  {
+   "image": "lib/v2/v2-s5.jpg",
+   "motion": "in",
+   "chip": "",
+   "startMs": 49410,
+   "endMs": 60861
+  },
+  {
+   "image": "lib/v2/v2-s6.jpg",
+   "motion": "right",
+   "chip": "✔️ تبريد أقوى • هوا أنظف",
+   "startMs": 60861,
+   "endMs": 67860
+  },
+  {
+   "image": "lib/v2/v2-s7.jpg",
+   "motion": "out",
+   "chip": "",
+   "startMs": 67860,
+   "endMs": 77680
+  }
+ ],
+ "lines": [
+  {
+   "audio": "tts/washing-black-water/01.mp3",
+   "startMs": 2100,
+   "endMs": 6779,
+   "text": "العزيزية… الساعة تسع الصبح.",
+   "speaker": "الراوي",
+   "face": "",
+   "narrator": true
+  },
+  {
+   "audio": "tts/washing-black-water/02.mp3",
+   "startMs": 7129,
+   "endMs": 11233,
+   "text": "يمّه… ريحة المكيف تخنق!",
+   "speaker": "عبدالله",
+   "face": "lib/faces/abdullah.jpg",
+   "narrator": false
+  },
+  {
+   "audio": "tts/washing-black-water/03.mp3",
+   "startMs": 11584,
+   "endMs": 17368,
+   "text": "والله صاير يطلّع غبار… وما يبرّد زي أول.",
+   "speaker": "أم عبدالله",
+   "face": "lib/faces/umm-abdullah.jpg",
+   "narrator": false
+  },
+  {
+   "audio": "tts/washing-black-water/04.mp3",
+   "startMs": 18918,
+   "endMs": 26070,
+   "text": "الغبار والعفن يتجمّعون جوّه المكيف… وأنت ما تشوفهم.",
+   "speaker": "الراوي",
+   "face": "",
+   "narrator": true
+  },
+  {
+   "audio": "tts/washing-black-water/05.mp3",
+   "startMs": 27619,
+   "endMs": 35083,
+   "text": "السلام عليكم، فريق أكسجين للغسيل. نفرش الغطا ونربط كفر الغسيل.",
+   "speaker": "مازن — فني أكسجين",
+   "face": "lib/faces/tech-mazen.jpg",
+   "narrator": false
+  },
+  {
+   "audio": "tts/washing-black-water/06.mp3",
+   "startMs": 36634,
+   "endMs": 41386,
+   "text": "الحين نغسل الكويل بالضغط… من فوق لتحت.",
+   "speaker": "مازن — فني أكسجين",
+   "face": "lib/faces/tech-mazen.jpg",
+   "narrator": false
+  },
+  {
+   "audio": "tts/washing-black-water/07.mp3",
+   "startMs": 41736,
+   "endMs": 48360,
+   "text": "غسيل كامل بالمية والضغط… والأرض مفروشة ونظيفة.",
+   "speaker": "الراوي",
+   "face": "",
+   "narrator": true
+  },
+  {
+   "audio": "tts/washing-black-water/08.mp3",
+   "startMs": 49910,
+   "endMs": 54878,
+   "text": "يا ساتر! كل هذا كان داخل المكيف؟",
+   "speaker": "أم عبدالله",
+   "face": "lib/faces/umm-abdullah.jpg",
+   "narrator": false
+  },
+  {
+   "audio": "tts/washing-black-water/09.mp3",
+   "startMs": 55227,
+   "endMs": 59812,
+   "text": "إيه والله… وكان يطلع عليكم مع الهوا.",
+   "speaker": "مازن — فني أكسجين",
+   "face": "lib/faces/tech-mazen.jpg",
+   "narrator": false
+  },
+  {
+   "audio": "tts/washing-black-water/10.mp3",
+   "startMs": 61361,
+   "endMs": 66810,
+   "text": "فلتر نظيف… والمكيف يرجع يبرّد زي الجديد.",
+   "speaker": "مازن — فني أكسجين",
+   "face": "lib/faces/tech-mazen.jpg",
+   "narrator": false
+  },
+  {
+   "audio": "tts/washing-black-water/11.mp3",
+   "startMs": 68360,
+   "endMs": 72608,
+   "text": "يمّه! الهوا صار بارد ونظيف!",
+   "speaker": "عبدالله",
+   "face": "lib/faces/abdullah.jpg",
+   "narrator": false
+  },
+  {
+   "audio": "tts/washing-black-water/12.mp3",
+   "startMs": 72958,
+   "endMs": 76630,
+   "text": "الله يعطيكم العافية يا أكسجين.",
+   "speaker": "أم عبدالله",
+   "face": "lib/faces/umm-abdullah.jpg",
+   "narrator": false
+  },
+  {
+   "audio": "tts/washing-black-water/13.mp3",
+   "startMs": 78480,
+   "endMs": 88032,
+   "text": "أكسجين… غسيل وصيانة مكيفات في مكة وجدة. كلّمنا على الواتساب الحين.",
+   "speaker": "الراوي",
+   "face": "",
+   "narrator": true,
+   "onEnd": true
+  }
+ ],
+ "endStartMs": 77680,
+ "totalMs": 89432,
+ "music": ""
+}
