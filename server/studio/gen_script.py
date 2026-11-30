@@ -42,27 +42,47 @@ BAD = [
 ]
 
 
+UA = {"User-Agent": "Mozilla/5.0 (oxygen-studio)", "Content-Type": "application/json"}
+
+
+def gemini_models(gk):
+    """أسماء الموديلات بتتغير — نسأل جوجل عن المتاح ونختار أحدث flash/pro نصّي."""
+    try:
+        r = json.load(urllib.request.urlopen(urllib.request.Request(
+            f"https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key={gk}", headers=UA), timeout=30))
+        names = [m["name"].split("/")[-1] for m in r.get("models", [])
+                 if "generateContent" in m.get("supportedGenerationMethods", [])]
+        good = [n for n in names if re.search(r"flash|pro", n) and not re.search(r"tts|image|audio|live|embed|lite|vision|thinking-exp", n)]
+        good.sort(key=lambda n: ([int(x) for x in re.findall(r"\d+", n)][:2], "pro" in n), reverse=True)
+        return (["gemini-flash-latest"] + good)[:5]
+    except Exception as e:
+        print("models list error:", e, flush=True)
+        return ["gemini-flash-latest", "gemini-pro-latest"]
+
+
 def ai(prompt):
     gk, qk = os.environ.get("GEMINI_API_KEY", ""), os.environ.get("GROQ_API_KEY", "")
-    for model in ("gemini-2.5-flash", "gemini-2.0-flash"):
-        if not gk:
-            break
+    for model in (gemini_models(gk) if gk else []):
         try:
             body = json.dumps({"contents": [{"parts": [{"text": prompt}]}],
                                "generationConfig": {"responseMimeType": "application/json", "temperature": 1.0}}).encode()
             req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={gk}",
-                                         data=body, headers={"Content-Type": "application/json"})
+                                         data=body, headers=UA)
             r = json.load(urllib.request.urlopen(req, timeout=120))
             return r["candidates"][0]["content"]["parts"][0]["text"]
         except Exception as e:
             print("gemini", model, "error:", e, flush=True)
     if qk:
-        body = json.dumps({"model": "llama-3.3-70b-versatile", "response_format": {"type": "json_object"}, "temperature": 0.9,
+      for gmodel in ("llama-3.3-70b-versatile", "openai/gpt-oss-120b", "qwen/qwen3-32b"):
+       try:
+        body = json.dumps({"model": gmodel, "response_format": {"type": "json_object"}, "temperature": 0.9,
                            "messages": [{"role": "user", "content": prompt}]}).encode()
         req = urllib.request.Request("https://api.groq.com/openai/v1/chat/completions", data=body,
-                                     headers={"Content-Type": "application/json", "Authorization": "Bearer " + qk})
+                                     headers={**UA, "Authorization": "Bearer " + qk})
         r = json.load(urllib.request.urlopen(req, timeout=120))
         return r["choices"][0]["message"]["content"]
+       except Exception as e:
+        print("groq", gmodel, "error:", e, flush=True)
     raise SystemExit("no AI key (GEMINI_API_KEY / GROQ_API_KEY)")
 
 
